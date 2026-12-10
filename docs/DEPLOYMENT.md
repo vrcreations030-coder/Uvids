@@ -23,7 +23,7 @@ In the intended Cloudflare account, create:
 3. Queue named `uvids-media-jobs`.
 4. Dead-letter Queue named `uvids-media-dlq`.
 
-Record the real D1 database ID. Configure the `DB`, `MEDIA_BUCKET`, and `MEDIA_JOBS_QUEUE` bindings in `worker/wrangler.toml`; configure both Queue producer and consumer bindings and the dead-letter queue. Keep the resource names consistent with the actual Cloudflare account.
+Record the real D1 database ID. A complete binding template is provided at `worker/wrangler.example.toml`. Copy its contents into `worker/wrangler.toml` only after replacing `REPLACE_WITH_REAL_D1_DATABASE_ID`, `YOUR-STATIC-SITE.pages.dev`, and `YOUR-PROTECTED-ENGINE.example.com` with the actual values. The template includes D1, private R2, Queue producer/consumer, dead-letter queue, cron triggers, and non-secret variables. Never copy the placeholder database ID into a deployment.
 
 From the `worker` directory, apply every migration to the remote D1 database:
 
