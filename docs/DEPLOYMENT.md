@@ -16,6 +16,17 @@ Cloudflare Pages reads the root `_headers` file. It applies baseline browser sec
 
 The admin page is a static UI shell, not an access-control boundary. Protect `/admin.html` with a Cloudflare Access self-hosted application (or equivalent) before public deployment. The Worker independently protects admin API routes with its bearer token. The page includes `noindex,nofollow`, which is not a substitute for Access.
 
+### Optional GitHub Actions deployment for the static studio
+
+A separate manual-only workflow is available at **Actions → Deploy Uvids Static Studio → Run workflow**. It publishes only the static runtime files (`index.html`, `admin.html`, `favicon.svg`, `manifest.webmanifest`, `sw.js`, and `_headers`) into a clean `dist/` directory; it deliberately excludes Worker source, engine code, docs, and repository configuration.
+
+Before running it, configure the GitHub `production` environment with:
+- Secret `CLOUDFLARE_API_TOKEN` (Cloudflare Pages:Edit permission for the target account).
+- Secret `CLOUDFLARE_ACCOUNT_ID`.
+- Variable `CLOUDFLARE_PAGES_PROJECT_NAME` (the exact existing Pages project name).
+
+The workflow is manual-only and requires typing exactly `DEPLOY`. It does not create a Pages project. Protect `/admin.html` with Cloudflare Access after publication. Do not run it until the project name and account are confirmed.
+
 ## 2. Create Cloudflare resources
 
 In the intended Cloudflare account, create:
