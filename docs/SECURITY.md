@@ -26,3 +26,10 @@
 ## Non-negotiable execution rule
 
 Do not fetch, extract, transcode, store, or deliver a media asset unless the chosen provider is eligible for the exact platform and operation, the request is authorized, and the adapter's documented terms permit that operation. Do not bypass DRM, login walls, private-account controls, paywalls, or other access restrictions.
+
+
+## Isolated media engine safeguards and residual risk
+
+The optional `engine/` container requires an administrator-maintained domain allowlist, HTTPS URLs without embedded credentials, global DNS answers at validation time, explicit rights confirmation for downloads, fixed output-format choices, file-size/time limits, and no cookies, netrc, or local yt-dlp config. Its bearer token is compared with a constant-time function and access logs omit URL/query and authorization values.
+
+This does not fully solve SSRF: yt-dlp may follow redirects, manifests, and CDN hosts, and DNS may change between validation and connection. The container must remain private and be deployed with host/network egress filtering that blocks private, loopback, link-local, reserved, and metadata ranges and permits only reviewed destinations. Do not connect it to the Worker until those controls and platform-specific capability evidence are in place.
