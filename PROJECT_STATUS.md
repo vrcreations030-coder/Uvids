@@ -4,8 +4,6 @@ Last updated: 2026-12-10
 
 ## Verified milestone
 
-<badge>Repository source + CI foundation</badge>
-
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
 - Latest verified CI run: `48539106505` — successful.
 - Automated validation: 42/42 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 7/7 isolated engine tests passed.
