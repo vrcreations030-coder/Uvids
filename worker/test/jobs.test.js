@@ -83,7 +83,7 @@ test("idempotency key prevents duplicate job creation", async () => {
   const key = "same-request-0001";
   const request = () => new Request("https://api.example/api/v1/jobs", {
     method: "POST", headers: { ...headers, "Idempotency-Key": key },
-    body: JSON.stringify({ task: "inspect", publicMedia: true })
+    body: JSON.stringify({ task: "inspect", publicMedia: true, url: "https://youtube.com/watch?v=abc" })
   });
   const first = await worker.fetch(request(), env);
   const second = await worker.fetch(request(), env);
@@ -97,7 +97,7 @@ test("idempotency key prevents duplicate job creation", async () => {
 
 test("job status returns the persisted job and ordered agent tasks", async () => {
   const created = await worker.fetch(new Request("https://api.example/api/v1/jobs", {
-    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true })
+    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true, url: "https://youtube.com/watch?v=abc" })
   }), env);
   const { job } = await created.json();
   const response = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${job.id}`, {
@@ -111,7 +111,7 @@ test("job status returns the persisted job and ordered agent tasks", async () =>
 
 test("queued job cancellation updates job and pending agent tasks", async () => {
   const created = await worker.fetch(new Request("https://api.example/api/v1/jobs", {
-    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true })
+    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true, url: "https://youtube.com/watch?v=abc" })
   }), env);
   const { job } = await created.json();
   const response = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${job.id}/cancel`, {
