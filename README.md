@@ -43,7 +43,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - `GET /api/v1/health` — public, non-sensitive health check.
 - `GET /api/v1/agents` and `GET /api/v1/platforms` — internal bearer token.
 - `POST /api/v1/orchestrator/plan` — internal bearer token; creates a plan only.
-- `POST /api/v1/jobs` and `GET /api/v1/jobs/:id` — internal bearer token and configured D1 binding required. Jobs are persisted as queued/planned; they are not executed yet.
+- `POST /api/v1/jobs`, `GET /api/v1/jobs/:id`, and `POST /api/v1/jobs/:id/cancel` — internal bearer token and configured D1 binding required. Queued jobs can be cancelled; jobs are not executed yet.
 - `GET /api/v1/ops/summary` — internal bearer token and D1 binding required; aggregate operations counts only.
 
 The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
