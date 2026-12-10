@@ -79,6 +79,28 @@ function unauthorized() {
   return json({ error: "unauthorized", message: "Valid internal API credentials are required." }, 401);
 }
 
+async function readJsonLimited(request, maxBytes) {
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > maxBytes) return { ok: false, error: "payload_too_large" };
+  if (!request.body) return { ok: false, error: "invalid_json" };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); return { ok: false, error: "payload_too_large" }; }
+      chunks.push(value);
+    }
+  } catch { return { ok: false, error: "invalid_json" }; }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) }; }
+  catch { return { ok: false, error: "invalid_json" }; }
+}
 async function writeHourlyReport(env, scheduledTime) {
   if (!env.DB) return { stored: false, reason: "database_not_configured" };
   const instant = Number.isFinite(Number(scheduledTime)) ? new Date(Number(scheduledTime)) : new Date();
@@ -135,10 +157,9 @@ export default {
     }
 
     if (path === "/api/v1/orchestrator/plan" && request.method === "POST") {
-      const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      const parsed = await readJsonLimited(request, 8192);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
       if (!body || typeof body.task !== "string") return json({ error: "invalid_task" }, 400, headers);
       return json(createPlan(body), 200, headers);
     }
@@ -151,10 +172,9 @@ export default {
 
     if (path === "/api/v1/providers/route" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
-      const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 4096) return json({ error: "payload_too_large" }, 413, headers);
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      const parsed = await readJsonLimited(request, 4096);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
       if (!body || !["platformId", "operation", "accessMode"].every(key => typeof body[key] === "string" && body[key].length > 0) || (body.format !== undefined && typeof body.format !== "string")) {
         return json({ error: "invalid_route_request" }, 400, headers);
       }
@@ -190,10 +210,9 @@ export default {
 
     if (path === "/api/v1/jobs" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_not_configured", message: "The D1 binding is not configured yet; no job was created." }, 503, headers);
-      const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      const parsed = await readJsonLimited(request, 8192);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
       if (!body || typeof body.task !== "string" || typeof body.publicMedia !== "boolean") {
         return json({ error: "invalid_job_request", message: "task and publicMedia are required." }, 400, headers);
       }
@@ -270,10 +289,9 @@ export default {
     }
 
     if (path === "/api/v1/media/inspect" && request.method === "POST") {
-      const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      const parsed = await readJsonLimited(request, 8192);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
       if (!body || typeof body.url !== "string" || body.url.length > 4096) return json({ error: "invalid_url" }, 400, headers);
       let target;
       try { target = new URL(body.url); } catch { return json({ error: "invalid_url" }, 400, headers); }
