@@ -87,3 +87,7 @@ A Worker Cron Trigger is configured for the top of every hour. When D1 is bound,
 5. Keep public developer access disabled.
 
 Do not commit tokens or provider credentials. No provider adapter, queue consumer, media worker, extraction path, or D1 binding is active in this milestone.
+
+## Media engine connectivity
+
+`GET /api/v1/engine/health` is internal-only. It checks the server-configured `MEDIA_ENGINE_URL` over HTTPS and reports whether the isolated media engine advertises execution readiness. The endpoint never accepts a caller-supplied upstream URL. Configure `MEDIA_ENGINE_URL` as a Worker variable; keep `MEDIA_ENGINE_TOKEN` as a Worker secret for the future task bridge. This health route does not start a download and does not prove that any platform operation is permitted.
