@@ -13,12 +13,8 @@ on:
       - "_headers"
       - ".github/workflows/worker-tests.yml"
       - ".github/workflows/deploy-pages.yml"
-      - "worker/test/check_pages_deploy_workflow.py"
-      - "worker/test/prepare_pages.py"
       - ".github/workflows/deploy-worker.yml"
       - ".github/workflows/deploy-pages.yml"
-      - "worker/test/check_pages_deploy_workflow.py"
-      - "worker/test/check_deploy_workflow.py"
   pull_request:
     paths:
       - "worker/**"
