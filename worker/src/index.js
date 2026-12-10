@@ -150,7 +150,7 @@ async function getMediaReadiness(env) {
   let mediaProvidersConnected = 0;
   if (env.DB) {
     try {
-      const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND p.last_health_at >= datetime('now', '-10 minutes') AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
+      const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND datetime(p.last_health_at) >= datetime('now', '-10 minutes') AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
       mediaProvidersConnected = Number(row && row.total) || 0;
     } catch {
       mediaProvidersConnected = 0;
@@ -213,7 +213,7 @@ async function checkEngineHealth(env) {
 }
 
 async function selectEngineProvider(env, platformId, operation, format) {
-  const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND p.last_health_at >= datetime('now', '-10 minutes') AND c.platform_id = ? AND c.operation = ? AND c.access_mode = 'public_page' AND c.format = ?")
+  const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND datetime(h.checked_at) >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND p.last_health_at >= datetime('now', '-10 minutes') AND c.platform_id = ? AND c.operation = ? AND c.access_mode = 'public_page' AND c.format = ?")
     .bind(platformId, operation, format).all();
   const rows = result.results || [];
   return selectEligibleProviders({
@@ -618,7 +618,7 @@ export default {
         env.DB.prepare("SELECT state, COUNT(*) AS total FROM agent_tasks GROUP BY state").all(),
         env.DB.prepare("SELECT status, COUNT(*) AS total FROM provider_registry GROUP BY status").all(),
         env.DB.prepare("SELECT status, COUNT(*) AS total FROM platform_registry GROUP BY status").all(),
-        env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= datetime('now', '-24 hours') GROUP BY severity").all()
+        env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE datetime(created_at) >= datetime('now', '-24 hours') GROUP BY severity").all()
       ]);
       const readiness = await getMediaReadiness(env);
       return json({
