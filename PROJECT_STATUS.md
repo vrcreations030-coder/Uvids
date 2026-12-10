@@ -5,8 +5,8 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48549401164` — successful.
-- Automated validation: 54/54 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 16/16 isolated engine tests passed.
+- Latest verified CI run: `48549883341` — successful.
+- Automated validation: 54/54 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 16/16 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
@@ -25,7 +25,7 @@ Last updated: 2026-12-10
 - [x] Admin capability attestation endpoint and engine health recording.
 - [x] Admin hourly operations-report viewer and streaming file-save path where browser support exists.
 - [x] Five-minute engine health check; provider routing and readiness fail closed when the last health check is older than ten minutes, using SQLite-normalized ISO timestamp comparisons.
-- [x] Persist job-level error codes and expose them in the admin job detail; queue failure regression test added.\n- [x] Bounded retry handling for transient engine HTTP failures/timeouts, audit events for retry scheduling, and regression coverage for duplicate Queue delivery.\n- [x] Engine allowlist/DNS regression tests cover suffix-confusion and mixed public/private DNS answers; pull-request CI also runs isolated-engine tests.\n- [x] Worker independently validates media MIME type and Content-Length, caps bytes while streaming to private R2, verifies stored size, and deletes incomplete/invalid objects; output-guard regression tests added.
+- [x] Persist job-level error codes and expose them in the admin job detail; queue failure regression test added.\n- [x] Bounded retry handling for transient engine HTTP failures/timeouts, audit events for retry scheduling, and regression coverage for duplicate Queue delivery.\n- [x] Engine allowlist/DNS regression tests cover suffix-confusion and mixed public/private DNS answers; pull-request CI also runs isolated-engine tests.\n- [x] Worker independently validates media MIME type and Content-Length, caps bytes while streaming to private R2, verifies stored size, and deletes incomplete/invalid objects; output-guard regression tests added.\n- [x] Hardened isolated-engine Compose profile, safe environment template, local-secret ignore rules, and Docker build-context exclusions; CI validates Compose and builds the engine image.
 - [x] Admin page marked noindex; deployment guide requires Cloudflare Access on the static admin route.
 - [x] Hourly deterministic operations report and CI workflow.
 - [x] Security, API, admin, and deployment documentation.
@@ -52,6 +52,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48549401164` successful.
-- Last verified automated counts: 54 Worker tests, 16 engine tests (including bounded output stream and authenticated HTTP endpoint checks).
+- Latest code validation: CI run `48549883341` successful.
+- Last verified automated counts: 54 Worker tests, 16 engine tests (including bounded output stream and authenticated HTTP endpoint checks), Compose validation, and successful Docker image build.
 - Next coding focus: complete infrastructure-dependent end-to-end tests once D1, Queue, R2, and the isolated engine are provisioned; add actual eligible provider only after its terms and technical behavior are reviewed.
