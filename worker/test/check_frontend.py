@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import re
 import subprocess
 import tempfile
@@ -15,4 +16,10 @@ for index, script in enumerate(scripts, start=1):
         handle.flush()
         subprocess.run(["node", "--check", handle.name], check=True)
 
-print(f"Frontend JavaScript syntax check passed ({len(scripts)} script block(s)).")
+service_worker = root / "sw.js"
+subprocess.run(["node", "--check", str(service_worker)], check=True)
+manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"))
+if manifest.get("display") != "standalone" or not manifest.get("icons"):
+    raise SystemExit("PWA manifest is missing install metadata or icons")
+
+print(f"Frontend checks passed: {len(scripts)} inline script block(s), service worker syntax, and PWA manifest.")
