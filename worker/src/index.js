@@ -84,8 +84,10 @@ export default {
       return json({ status: "ok", service: "uvids-pro-api", version: "v1", mediaProvidersConnected: 0, agentsOperational: 0 }, 200, headers);
     }
 
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan"];
-    if (protectedPaths.includes(path)) {
+    const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs"];
+    const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
+    if (protectedPaths.includes(path) || isProtectedJobRead) {
       const expected = env.ADMIN_API_TOKEN;
       const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!expected || !secureEqual(supplied, expected)) return unauthorized();
@@ -108,7 +110,63 @@ export default {
       return json({ platforms: PLATFORMS, connectedAdapters: 0 }, 200, headers);
     }
 
-    if (path === "/api/v1/media/inspect" && request.method === "POST") {
+
+    if (path === "/api/v1/jobs" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_not_configured", message: "The D1 binding is not configured yet; no job was created." }, 503, headers);
+      const length = Number(request.headers.get("Content-Length") || 0);
+      if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      if (!body || typeof body.task !== "string" || typeof body.publicMedia !== "boolean") {
+        return json({ error: "invalid_job_request", message: "task and publicMedia are required." }, 400, headers);
+      }
+      if (typeof body.description === "string" && body.description.length > 2000) return json({ error: "description_too_long" }, 400, headers);
+      const plan = createPlan(body);
+      if (!plan.accepted) return json({ accepted: false, plan }, 422, headers);
+
+      const rawKey = request.headers.get("Idempotency-Key") || "";
+      const idempotencyKey = /^[A-Za-z0-9._:-]{8,128}$/.test(rawKey) ? rawKey : null;
+      if (rawKey && !idempotencyKey) return json({ error: "invalid_idempotency_key" }, 400, headers);
+      if (idempotencyKey) {
+        const existing = await env.DB.prepare("SELECT id, task_type, state, created_at FROM media_jobs WHERE idempotency_key = ?")
+          .bind(idempotencyKey).first();
+        if (existing) return json({ accepted: true, duplicate: true, job: existing }, 200, headers);
+      }
+
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const requestJson = JSON.stringify({ task: body.task, publicMedia: body.publicMedia, description: body.description || "" });
+      const statements = [
+        env.DB.prepare("INSERT INTO media_jobs (id, task_type, state, request_json, policy_code, idempotency_key, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?)")
+          .bind(id, body.task, requestJson, plan.policy.code, idempotencyKey, now, now),
+        ...plan.tasks.map(task => env.DB.prepare("INSERT INTO agent_tasks (id, job_id, agent_id, sequence_no, state, created_at, updated_at) VALUES (?, ?, ?, ?, 'planned', ?, ?)")
+          .bind(crypto.randomUUID(), id, task.agentId, task.sequence, now, now)),
+        env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, 'job.created', ?, ?, ?)")
+          .bind(crypto.randomUUID(), id, JSON.stringify({ task: body.task, policy: plan.policy.code }), now)
+      ];
+      try {
+        await env.DB.batch(statements);
+      } catch (error) {
+        if (idempotencyKey) {
+          const existing = await env.DB.prepare("SELECT id, task_type, state, created_at FROM media_jobs WHERE idempotency_key = ?")
+            .bind(idempotencyKey).first();
+          if (existing) return json({ accepted: true, duplicate: true, job: existing }, 200, headers);
+        }
+        return json({ error: "job_persistence_failed", message: "The job could not be saved. No execution was started." }, 500, headers);
+      }
+      return json({ accepted: true, executionStarted: false, job: { id, taskType: body.task, state: "queued", createdAt: now }, tasks: plan.tasks }, 201, headers);
+    }
+
+    if (jobPath && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, created_at, updated_at FROM media_jobs WHERE id = ?")
+        .bind(jobPath[1]).first();
+      if (!job) return json({ error: "job_not_found" }, 404, headers);
+      const result = await env.DB.prepare("SELECT agent_id, sequence_no, state, created_at, updated_at FROM agent_tasks WHERE job_id = ? ORDER BY sequence_no")
+        .bind(jobPath[1]).all();
+      return json({ job, tasks: result.results || [], executionStarted: false }, 200, headers);
+    }
+\n    if (path === "/api/v1/media/inspect" && request.method === "POST") {
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
       let body;
