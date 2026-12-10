@@ -266,3 +266,22 @@ test("private output download route requires authentication and storage", async 
   const unavailable = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/download`, { headers: auth }), env);
   assert.equal(unavailable.status, 503);
 });
+
+test("provider capability attestation is internal and requires D1", async () => {
+  const url = "https://api.example/api/v1/admin/provider-capabilities";
+  const body = { platformId: "youtube", operation: "inspect", accessMode: "public_page", format: "metadata", evidenceUrl: "https://www.youtube.com/t/terms", termsReviewed: true, capabilityVerified: true };
+  const denied = await worker.fetch(new Request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request(url, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(body) }), env);
+  assert.equal(unavailable.status, 503);
+});
+
+test("provider capability attestation rejects missing human review confirmations", async () => {
+  const DB = { async batch() { throw new Error("should_not_write"); } };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/admin/provider-capabilities", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ platformId: "youtube", operation: "download", accessMode: "public_page", format: "720p", evidenceUrl: "https://example.org/policy", termsReviewed: false, capabilityVerified: true })
+  }), { ...env, DB });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_capability_attestation");
+});
