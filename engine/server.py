@@ -93,7 +93,11 @@ def sanitize_inspection_info(info: object) -> dict:
         extractor = None
     else:
         extractor = extractor[:120]
-    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration < 0:
+    try:
+        valid_duration = not isinstance(duration, bool) and isinstance(duration, (int, float)) and math.isfinite(float(duration)) and duration >= 0
+    except (OverflowError, ValueError):
+        valid_duration = False
+    if not valid_duration:
         duration = None
     formats = []
     raw_formats = info.get("formats")
