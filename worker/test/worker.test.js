@@ -285,3 +285,23 @@ test("provider capability attestation rejects missing human review confirmations
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "invalid_capability_attestation");
 });
+
+test("provider capability attestation stores both platform and provider gates", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { sql, args: [], bind(...args) { this.args = args; return this; } };
+    },
+    async batch(items) { statements.push(...items); }
+  };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/admin/provider-capabilities", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ platformId: "youtube", operation: "inspect", accessMode: "public_page", format: "metadata", evidenceUrl: "https://www.youtube.com/t/terms", termsReviewed: true, capabilityVerified: true })
+  }), { ...env, DB });
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.saved, true);
+  assert.equal(statements.length, 4);
+  assert.ok(statements.some(item => item.sql.includes("INSERT INTO platform_capabilities")));
+  assert.ok(statements.some(item => item.sql.includes("INSERT INTO provider_capabilities")));
+});
