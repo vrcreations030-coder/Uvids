@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "worker/**"
+      - "index.html"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
