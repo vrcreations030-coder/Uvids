@@ -50,9 +50,9 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - Private admin console at `/admin.html` supports internal connection, job creation/status, provider routing checks, capability attestations, and engine health.
 - Worker source includes internal auth, exact-origin CORS, Security Guardian policy checks, 21-platform recognition, durable D1 job lifecycle, idempotency, queue dispatch/consumer, agent activity logging, and private R2 output delivery/expiry cleanup.
 - Provider routing requires both platform and provider capability records, verification timestamps, healthy provider status, and reviewed terms. No provider/platform is automatically marked eligible.
-- Isolated Docker engine source uses yt-dlp + FFmpeg, no cookies/netrc, HTTPS and domain checks, DNS public-address validation, rights confirmation, fixed formats, output/time limits, and loopback-only host port binding.
+- Isolated Docker engine source uses yt-dlp + FFmpeg, no cookies/netrc, HTTPS and domain checks, DNS public-address validation, rights confirmation, fixed formats, bounded/sanitized inspection metadata, output/time limits, and loopback-only host port binding. Worker engine URLs are restricted to a clean standard-port HTTPS origin.
 - Deterministic hourly operations reports and an internal Secretary report endpoint are implemented in source.
-- Latest verified CI run `48550943898`: 56/56 Worker tests and 16/16 isolated engine tests passed; Wrangler template, frontend syntax, D1 migrations, Compose validation, and Docker image build also passed.
+- Latest verified CI run `48552835403`: 58/58 Worker tests and 18/18 isolated engine tests passed; Wrangler template, frontend syntax, D1 migrations, Compose validation, and Docker image build also passed.
 - CI validates repository code only; it does not prove a live Cloudflare deployment or end-to-end media download. Cloudflare resources, secrets, protected engine hosting, network egress firewall, provider capability reviews, and production deployment are not configured yet.
 - Current queue execution supports only metadata inspection and download. Transcript, creator-pack, and visual AI tasks are not connected; the ten agent roles are not independent LLM agents.
 - Public anonymous job submission and public developer API remain disabled; initial access is internal/admin only.
