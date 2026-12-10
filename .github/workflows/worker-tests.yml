@@ -6,6 +6,7 @@ on:
       - "worker/**"
       - "engine/**"
       - "index.html"
+      - "admin.html"
       - "manifest.webmanifest"
       - "sw.js"
       - "favicon.svg"
