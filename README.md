@@ -42,7 +42,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 
 ## Current repository status
 - Responsive installable PWA frontend is committed, including an honest API health indicator and static offline shell.
-- Cloudflare Worker API foundation is committed: health, internal agent/platform catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
+- Cloudflare Worker API foundation is committed: health, a 22-platform recognition catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
 - Internal job create/status routes and a D1 migration for jobs, agent tasks, and audit logs are committed.
 - Initial orchestrator policy tests are committed; GitHub Actions now runs tests and syntax checks.
 - D1 migrations define job, agent, platform, provider, capability, security, cost, retention, and report records. The provider router only selects eligible routes; it does not call a provider.
@@ -58,7 +58,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - `GET /api/v1/ops/summary` — internal bearer token and D1 binding required; aggregate operations counts only.
 - Hourly Cron Trigger — stores a deterministic operations snapshot in `hourly_reports` when D1 is configured; this is not an AI agent or notification service.
 
-The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
+The platform catalog recognizes domains only; it does not mean those sites have connected or permitted download adapters. The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
 
 ## Planned infrastructure
 Cloudflare Workers for edge/API control, D1 for relational state, Queues for background jobs, R2 for temporary outputs, Durable Objects where atomic coordination/rate limiting is needed, and dedicated compute for heavy media processing.
