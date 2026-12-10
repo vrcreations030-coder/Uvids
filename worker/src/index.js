@@ -189,7 +189,16 @@ export default {
     }
 
     if (path === "/api/v1/platforms" && request.method === "GET") {
-      return json({ platforms: PLATFORMS, connectedAdapters: 0 }, 200, headers);
+      if (env.DB) {
+        const result = await env.DB.prepare("SELECT id, display_name AS name, status, last_verified_at AS lastVerifiedAt FROM platform_registry ORDER BY display_name").all();
+        const platforms = (result.results || []).map(platform => ({
+          ...platform,
+          adapterStatus: "not-connected",
+          capabilitiesVerified: false
+        }));
+        return json({ platforms, catalogSource: "d1", connectedAdapters: 0 }, 200, headers);
+      }
+      return json({ platforms: PLATFORMS, catalogSource: "static-fallback", connectedAdapters: 0 }, 200, headers);
     }
 
 
