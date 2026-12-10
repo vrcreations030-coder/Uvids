@@ -148,7 +148,7 @@ export default {
     const headers = { ...cors, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 
     if (path === "/api/v1/health" && request.method === "GET") {
-      return json({ status: "ok", service: "uvids-pro-api", version: "v1", mediaProvidersConnected: 0, agentsOperational: 0 }, 200, headers);
+      return json({ status: "ok", service: "uvids-pro-api", version: "v1", databaseConfigured: Boolean(env.DB), mediaProvidersConnected: 0, agentsOperational: 0, mediaExecutionEnabled: false, publicDeveloperApiEnabled: false }, 200, headers);
     }
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
