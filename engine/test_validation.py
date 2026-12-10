@@ -38,7 +38,8 @@ class ValidationTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(request, {"url": "https://media.example.com/video", "format": "metadata"})
 
-    def test_rejects_unknown_operation(self):
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_rejects_unknown_operation(self, _):
         _, error = engine.validate_request({"url": "https://media.example.com/video"}, "transcribe")
         self.assertEqual(error, "unsupported_operation")
 
