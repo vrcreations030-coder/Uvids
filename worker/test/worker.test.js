@@ -241,3 +241,15 @@ test("engine health endpoint is internal and reports unconfigured state honestly
   assert.equal(body.configured, false);
   assert.equal(body.connected, false);
 });
+
+test("engine inspection route requires auth and configured D1", async () => {
+  const body = JSON.stringify({ url: "https://youtube.com/watch?v=abc", publicMedia: true });
+  const denied = await worker.fetch(new Request("https://api.example/api/v1/media/engine/inspect", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body
+  }), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request("https://api.example/api/v1/media/engine/inspect", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body
+  }), env);
+  assert.equal(unavailable.status, 503);
+});
