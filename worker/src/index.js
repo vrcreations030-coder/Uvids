@@ -101,6 +101,16 @@ async function readJsonLimited(request, maxBytes) {
   try { return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) }; }
   catch { return { ok: false, error: "invalid_json" }; }
 }
+async function logSecurityDecision(env, task, policyCode) {
+  if (!env.DB) return;
+  try {
+    await env.DB.prepare("INSERT INTO security_events (id, severity, event_type, subject_id, detail_json, created_at) VALUES (?, 'medium', 'policy.veto', ?, ?, ?)")
+      .bind(crypto.randomUUID(), typeof task === "string" ? task.slice(0, 64) : "unknown", JSON.stringify({ policyCode }), new Date().toISOString()).run();
+  } catch {
+    // Security logging must not turn a denied request into an allowed one or leak request content.
+  }
+}
+
 async function writeHourlyReport(env, scheduledTime) {
   if (!env.DB) return { stored: false, reason: "database_not_configured" };
   const instant = Number.isFinite(Number(scheduledTime)) ? new Date(Number(scheduledTime)) : new Date();
@@ -161,7 +171,9 @@ export default {
       if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
       const body = parsed.value;
       if (!body || typeof body.task !== "string") return json({ error: "invalid_task" }, 400, headers);
-      return json(createPlan(body), 200, headers);
+      const plan = createPlan(body);
+      if (!plan.accepted) await logSecurityDecision(env, body.task, plan.policy.code);
+      return json(plan, 200, headers);
     }
 
     if (path === "/api/v1/platforms" && request.method === "GET") {
@@ -218,7 +230,7 @@ export default {
       }
       if (typeof body.description === "string" && body.description.length > 2000) return json({ error: "description_too_long" }, 400, headers);
       const plan = createPlan(body);
-      if (!plan.accepted) return json({ accepted: false, plan }, 422, headers);
+      if (!plan.accepted) { await logSecurityDecision(env, body.task, plan.policy.code); return json({ accepted: false, plan }, 422, headers); }
 
       const rawKey = request.headers.get("Idempotency-Key") || "";
       const idempotencyKey = /^[A-Za-z0-9._:-]{8,128}$/.test(rawKey) ? rawKey : null;
