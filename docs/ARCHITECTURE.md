@@ -18,19 +18,22 @@
 9. Storage and delivery: private temporary object storage, signed expiring access, deletion lifecycle.
 10. Operations: telemetry, audit, cost records, alerting, backups, restore tests, scheduled reports.
 
-## Ten bounded agents
+## Ten named agent roles
+
+**Owner & Founder: Veer Singh.** The following are operator-facing role labels; the names do not imply that these people have logged in, accepted an appointment, or that autonomous AI agents are currently running.
+
 | Agent | Responsibility | Required guardrail |
 |---|---|---|
-| Master Commander | Plan and coordinate tasks | Cannot override Security Guardian |
-| Security Guardian | Evaluate policy and security | Deny by default on uncertain/unsafe access |
-| Platform Intelligence | Detect platform and task capabilities | No universal-support claims |
-| API Router | Select eligible provider | No policy-evasion failover |
-| Media Extraction | Resolve supported public media | Respect platform/provider terms |
-| Media Processing | Convert and verify output | Validate MIME, signature, size, duration |
-| Transcript AI | Captions, speech-to-text, translation | Respect rights and provider limits |
-| Creator AI | Summaries and content packs | Label generated content accurately |
-| Visual Intelligence | Thumbnail concepts and assets | Respect source-image rights |
-| Secretary Agent | Reports and recommendations | Read-only reporting by default |
+| BHOOPENDRA PATEL · AI Commander | Plan and coordinate all specialist roles | Cannot override Ashish's independent security veto |
+| Ashish Awasthi · Security & QA | Security policy gate and quality-check coordination | Deny by default; QA checks remain deterministic unless a real agent is deployed |
+| Payal Shrivas · Platform Intelligence | Detect platform and task capabilities | No universal-support claims |
+| Kanishta Chaudhary · API Routing | Select eligible provider | No policy-evasion failover |
+| Rishabh Shrivas · Media Extraction | Resolve supported public media | Respect platform/provider terms |
+| Gopal Shukla · Media Processing | Convert and verify output | Validate MIME, signature, size, duration |
+| Sachin Patel · Transcript AI | Captions, speech-to-text, translation | Respect rights and provider limits |
+| Ankita Mishra · Creator Intelligence | Summaries and content packs | Label generated content accurately |
+| Nitesh Kumar · Thumbnail & Visual AI | Thumbnail concepts and assets | Respect source-image rights |
+| Vicky Shrivas · Secretary & Operations | Reports and recommendations | Read-only reporting by default |
 
 Agents require real tools, scoped permissions, timeouts, task records, telemetry, and tests before being marked operational. Deterministic security controls remain ordinary code, not LLM decisions.
 
