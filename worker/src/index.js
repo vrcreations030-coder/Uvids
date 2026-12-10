@@ -23,7 +23,19 @@ const PLATFORMS = [
   { id: "x", name: "X", domains: ["x.com", "twitter.com"], status: "adapter-not-connected" },
   { id: "reddit", name: "Reddit", domains: ["reddit.com"], status: "adapter-not-connected" },
   { id: "twitch", name: "Twitch", domains: ["twitch.tv"], status: "adapter-not-connected" },
-  { id: "dailymotion", name: "Dailymotion", domains: ["dailymotion.com"], status: "adapter-not-connected" }
+  { id: "dailymotion", name: "Dailymotion", domains: ["dailymotion.com"], status: "adapter-not-connected" },
+  { id: "soundcloud", name: "SoundCloud", domains: ["soundcloud.com"], status: "adapter-not-connected" },
+  { id: "pinterest", name: "Pinterest", domains: ["pinterest.com", "pin.it"], status: "adapter-not-connected" },
+  { id: "linkedin", name: "LinkedIn", domains: ["linkedin.com"], status: "adapter-not-connected" },
+  { id: "snapchat", name: "Snapchat", domains: ["snapchat.com"], status: "adapter-not-connected" },
+  { id: "rumble", name: "Rumble", domains: ["rumble.com"], status: "adapter-not-connected" },
+  { id: "kick", name: "Kick", domains: ["kick.com"], status: "adapter-not-connected" },
+  { id: "bandcamp", name: "Bandcamp", domains: ["bandcamp.com"], status: "adapter-not-connected" },
+  { id: "mixcloud", name: "Mixcloud", domains: ["mixcloud.com"], status: "adapter-not-connected" },
+  { id: "threads", name: "Threads", domains: ["threads.net"], status: "adapter-not-connected" },
+  { id: "tumblr", name: "Tumblr", domains: ["tumblr.com"], status: "adapter-not-connected" },
+  { id: "bilibili", name: "Bilibili", domains: ["bilibili.com", "b23.tv"], status: "adapter-not-connected" },
+  { id: "odysee", name: "Odysee", domains: ["odysee.com"], status: "adapter-not-connected" }
 ];
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
