@@ -10,7 +10,7 @@ for migration in sorted((root / "migrations").glob("*.sql")):
 
 required = {
     "media_jobs", "agent_tasks", "audit_logs", "platform_registry",
-    "platform_capabilities", "provider_registry", "provider_health_logs",
+    "platform_capabilities", "provider_registry", "provider_capabilities", "provider_health_logs",
     "agent_activity_logs", "security_events", "usage_analytics",
     "cost_records", "storage_retention_records", "hourly_reports",
     "system_settings",
