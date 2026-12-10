@@ -16,3 +16,8 @@ This is a gateway foundation, not a production media downloader. Platform adapte
 
 ## Local syntax check
 Run `npx wrangler deploy --dry-run` from this directory after installing Wrangler in a development environment. Do not deploy until required secrets and origin are configured.
+
+
+## Hourly report scheduler
+
+The Worker has an hourly Cron Trigger. With a D1 `DB` binding and migrations applied, it stores a deterministic operational snapshot in `hourly_reports`. This is not yet an AI Secretary or outbound notification system.
