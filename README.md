@@ -50,6 +50,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - `POST /api/v1/orchestrator/plan` — internal bearer token; creates a plan only.
 - `POST /api/v1/jobs`, `GET /api/v1/jobs/:id`, and `POST /api/v1/jobs/:id/cancel` — internal bearer token and configured D1 binding required. Queued jobs can be cancelled; jobs are not executed yet.
 - `GET /api/v1/ops/summary` — internal bearer token and D1 binding required; aggregate operations counts only.
+- Hourly Cron Trigger — stores a deterministic operations snapshot in `hourly_reports` when D1 is configured; this is not an AI agent or notification service.
 
 The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
 
