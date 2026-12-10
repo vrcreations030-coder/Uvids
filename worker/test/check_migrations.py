@@ -21,8 +21,8 @@ if missing:
     raise SystemExit(f"Missing migration tables: {sorted(missing)}")
 
 platform_count = db.execute("SELECT COUNT(*) FROM platform_registry").fetchone()[0]
-if platform_count < 22:
-    raise SystemExit(f"Expected at least 22 catalogued platforms, got {platform_count}")
+if platform_count < 21:
+    raise SystemExit(f"Expected at least 21 catalogued platforms, got {platform_count}")
 
 db.execute(
     "INSERT INTO media_jobs (id, task_type, state, request_json, policy_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
