@@ -2,7 +2,7 @@
 
 ## Current release truth
 
-The repository contains a static workspace, internal Worker API, D1 migrations, a queue consumer, an isolated yt-dlp/FFmpeg engine, and a private admin console. GitHub Actions validates source syntax, 54 Worker tests, SQLite migrations, frontend scripts, 16 isolated-engine tests, and the Docker Compose configuration. The isolated engine image is also built in CI.
+The repository contains a static workspace, internal Worker API, D1 migrations, a queue consumer, an isolated yt-dlp/FFmpeg engine, and a private admin console. GitHub Actions validates source syntax, 58 Worker tests, SQLite migrations, frontend scripts, 18 isolated-engine tests, and the Docker Compose configuration. The isolated engine image is also built in CI.
 
 **It is not yet a live downloader.** Cloudflare resources, secrets, engine hosting, platform-specific capability reviews, and deployment are still account-owner steps. No media provider is automatically marked eligible by the seed migration.
 
@@ -53,10 +53,22 @@ Copy `engine/.env.example` to `engine/.env`, set `UVIDS_ENGINE_TOKEN` to the sam
 
 ## 4. Deploy the Worker
 
-From `worker/`:
+A manual GitHub Actions deployment workflow is available at **Actions → Deploy Uvids Worker → Run workflow**. It requires the exact confirmation text `DEPLOY`, runs Worker tests, validates the fully populated `worker/wrangler.toml`, applies remote D1 migrations, and then deploys the Worker. It is never triggered by a normal push.
+
+Before using it, add these GitHub repository or `production` environment secrets:
+
+- `CLOUDFLARE_API_TOKEN` — scoped to the intended account with permission to deploy Workers and apply D1 migrations.
+- `CLOUDFLARE_ACCOUNT_ID` — the target Cloudflare account ID.
+
+Also configure `ADMIN_API_TOKEN` and `MEDIA_ENGINE_TOKEN` in the Cloudflare Worker secret store, and populate the real D1 ID, R2/Queue bindings, and exact HTTPS variables in `worker/wrangler.toml`. The workflow preflight blocks placeholder or incomplete bindings before any remote migration or deployment. Configure required reviewers on the GitHub `production` environment if you want an additional approval gate.
+
+Manual CLI deployment remains available from `worker/`:
 
 ```sh
+npm install
 npm test
+python3 test/deployment_preflight.py wrangler.toml
+npx wrangler d1 migrations apply uvids-pro --remote
 npx wrangler deploy
 ```
 
