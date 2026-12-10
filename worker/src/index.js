@@ -253,21 +253,23 @@ async function processMediaJob(jobId, env) {
 async function cleanupExpiredOutputs(env) {
   if (!env.DB || !env.MEDIA_BUCKET) return { deleted: 0, skipped: true };
   const now = new Date().toISOString();
-  const expired = await env.DB.prepare("SELECT id, job_id, object_key FROM media_outputs WHERE expires_at <= ? ORDER BY expires_at LIMIT 50")
+  const expired = await env.DB.prepare("SELECT id, job_id, object_key, expires_at FROM media_outputs WHERE expires_at <= ? ORDER BY expires_at LIMIT 50")
     .bind(now).all();
   let deleted = 0;
   for (const item of expired.results || []) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(item.object_key));
+    const objectKeyHash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
     try {
       await env.MEDIA_BUCKET.delete(item.object_key);
       await env.DB.batch([
         env.DB.prepare("DELETE FROM media_outputs WHERE id = ?").bind(item.id),
         env.DB.prepare("INSERT INTO storage_retention_records (id, object_key_hash, storage_provider, retention_until, deleted_at, state, created_at) VALUES (?, ?, 'r2', ?, ?, 'deleted', ?)")
-          .bind(crypto.randomUUID(), item.object_key.slice(-24), item.job_id, now, now)
+          .bind(crypto.randomUUID(), objectKeyHash, item.expires_at, now, now)
       ]);
       deleted++;
     } catch {
       await env.DB.prepare("INSERT INTO storage_retention_records (id, object_key_hash, storage_provider, retention_until, state, created_at) VALUES (?, ?, 'r2', ?, 'error', ?)")
-        .bind(crypto.randomUUID(), item.object_key.slice(-24), item.job_id, now).run().catch(() => {});
+        .bind(crypto.randomUUID(), objectKeyHash, item.expires_at, now).run().catch(() => {});
     }
   }
   return { deleted, skipped: false };
