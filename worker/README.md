@@ -30,14 +30,14 @@
 
 ## Required deployment configuration
 
-1. Create D1, R2, Queue, and dead-letter resources. Use `wrangler.example.toml` as the complete binding template; replace every placeholder with the real account values before deploying.\n2. Apply every migration in `migrations/` to the remote D1 database.
-2. Configure D1 binding `DB`.
-3. Create R2 bucket and bind it as `MEDIA_BUCKET`.
-4. Create Cloudflare Queue and bind producer/consumer as `MEDIA_JOBS_QUEUE`.
-5. Set Worker secret `ADMIN_API_TOKEN`.
-6. Set Worker secret `MEDIA_ENGINE_TOKEN`.
-7. Set Worker variables `MEDIA_ENGINE_URL` (HTTPS) and `APP_ORIGIN` (exact frontend origin).
-8. Deploy the separate engine on dedicated compute behind protected HTTPS ingress.
+1. Create D1, R2, Queue, and dead-letter resources. Use `wrangler.example.toml` as the complete binding template; replace every placeholder with real account values before deploying.
+2. Configure the D1 binding `DB` and apply every migration in `migrations/` to the remote database.
+3. Create the private R2 bucket and bind it as `MEDIA_BUCKET`.
+4. Create the Queue and dead-letter Queue; bind the producer and consumer as `MEDIA_JOBS_QUEUE`.
+5. Set Worker secrets `ADMIN_API_TOKEN` and `MEDIA_ENGINE_TOKEN`.
+6. Set `MEDIA_ENGINE_URL` (protected HTTPS ingress) and `APP_ORIGIN` (exact frontend origin) as Worker variables.
+7. Deploy the separate engine on dedicated compute with strict outbound firewall rules before enabling media execution.
+8. Deploy the Worker only after every binding, variable, secret, and migration is verified.
 
 See [Admin and deployment guide](../docs/ADMIN_GUIDE.md) for the ordered setup.
 
