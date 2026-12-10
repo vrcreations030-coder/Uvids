@@ -6,6 +6,8 @@ This guide separates the static studio, internal Worker API, Cloudflare data ser
 
 Publish the repository root as a static site with no framework build command. Confirm these paths resolve over HTTPS:
 
+Cloudflare Pages reads the root `_headers` file. It applies baseline browser security headers and a restrictive Content Security Policy; `/admin.html` is marked `no-store` and `noindex`. The current pages use inline scripts/styles, so the policy allows inline script/style execution. A later hardening pass should move these blocks into same-origin files or use hashes/nonces before removing `unsafe-inline`. If deploying to another static host, configure equivalent response headers there.
+
 - `/` and `/index.html`
 - `/manifest.webmanifest`
 - `/favicon.svg`
