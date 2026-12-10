@@ -49,6 +49,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - `GET /api/v1/agents` and `GET /api/v1/platforms` — internal bearer token.
 - `POST /api/v1/orchestrator/plan` — internal bearer token; creates a plan only.
 - `POST /api/v1/jobs`, `GET /api/v1/jobs/:id`, and `POST /api/v1/jobs/:id/cancel` — internal bearer token and configured D1 binding required. Queued jobs can be cancelled; jobs are not executed yet.
+- `POST /api/v1/providers/route` — internal bearer token and D1 binding required; selects only a provider with exact verified capability, healthy status, and reviewed terms.
 - `GET /api/v1/ops/summary` — internal bearer token and D1 binding required; aggregate operations counts only.
 - Hourly Cron Trigger — stores a deterministic operations snapshot in `hourly_reports` when D1 is configured; this is not an AI agent or notification service.
 
