@@ -76,3 +76,8 @@ Official references:
 - [Cloudflare Containers deployment prerequisites](https://developers.cloudflare.com/containers/get-started/)
 
 Do not enable this route or incur paid usage without the account owner's explicit approval. If the project must remain at zero hosting cost, keep media execution disabled; a free sleeping container host is not a reliable substitute for production media processing.
+
+
+## 7. Optional isolated media engine
+
+The `engine/` directory contains a Dockerized yt-dlp/FFmpeg service and validation tests. It is not deployed or connected to the Worker. Read [engine/README.md](../engine/README.md) first. Deploy only on private dedicated compute with strict outbound egress firewall rules. Set `UVIDS_ENGINE_TOKEN` and a narrowly reviewed `UVIDS_ALLOWED_DOMAINS`; never expose port 8788 directly to the public internet. The hostname validation is not sufficient by itself to prevent SSRF because extractors may follow CDN/manifest hosts and DNS can change. No engine deployment or provider terms approval is implied by the committed code.
