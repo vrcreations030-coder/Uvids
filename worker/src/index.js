@@ -635,14 +635,15 @@ export default {
       const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, created_at, updated_at FROM media_jobs WHERE id = ?")
         .bind(jobPath[1]).first();
       if (!job) return json({ error: "job_not_found" }, 404, headers);
-      const [tasks, output, result] = await Promise.all([
-        env.DB.prepare("SELECT agent_id, sequence_no, state, created_at, updated_at FROM agent_tasks WHERE job_id = ? ORDER BY sequence_no").bind(jobPath[1]).all(),
+      const [tasks, output, result, activity] = await Promise.all([
+        env.DB.prepare("SELECT agent_id, sequence_no, state, error_code, created_at, updated_at FROM agent_tasks WHERE job_id = ? ORDER BY sequence_no").bind(jobPath[1]).all(),
         env.DB.prepare("SELECT file_name, content_type, size_bytes, expires_at FROM media_outputs WHERE job_id = ?").bind(jobPath[1]).first(),
-        env.DB.prepare("SELECT result_json FROM media_job_results WHERE job_id = ?").bind(jobPath[1]).first()
+        env.DB.prepare("SELECT result_json FROM media_job_results WHERE job_id = ?").bind(jobPath[1]).first(),
+        env.DB.prepare("SELECT agent_id, event_type, detail_json, created_at FROM agent_activity_logs WHERE job_id = ? ORDER BY created_at").bind(jobPath[1]).all()
       ]);
       let metadata = null;
       if (result) { try { metadata = JSON.parse(result.result_json); } catch { metadata = { error: "result_corrupt" }; } }
-      return json({ job, tasks: tasks.results || [], output: output || null, metadata, downloadPath: output ? path + "/download" : null }, 200, headers);
+      return json({ job, tasks: tasks.results || [], activity: (activity.results || []).map(item => ({ ...item, detail: (() => { try { return JSON.parse(item.detail_json); } catch { return { error: "detail_corrupt" }; } })() })), output: output || null, metadata, downloadPath: output ? path + "/download" : null }, 200, headers);
     }
 
     if (path === "/api/v1/media/inspect" && request.method === "POST") {
