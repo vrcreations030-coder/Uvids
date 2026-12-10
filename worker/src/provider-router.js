@@ -25,6 +25,7 @@ export function selectEligibleProviders(input) {
       return {
         id: provider.id,
         name: provider.display_name,
+        adapterKey: provider.adapter_key,
         priority: Number.isFinite(provider.priority) ? provider.priority : 0,
         latencyMs: Number.isFinite(provider.latency_ms) ? provider.latency_ms : Number.MAX_SAFE_INTEGER
       };
