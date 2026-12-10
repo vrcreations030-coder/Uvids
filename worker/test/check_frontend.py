@@ -5,16 +5,18 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-html = (root / "index.html").read_text(encoding="utf-8")
-scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.DOTALL | re.IGNORECASE)
-if not scripts:
-    raise SystemExit("No inline frontend script found")
-
-for index, script in enumerate(scripts, start=1):
-    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
-        handle.write(script)
-        handle.flush()
-        subprocess.run(["node", "--check", handle.name], check=True)
+total_scripts = 0
+for page in ("index.html", "admin.html"):
+    html = (root / page).read_text(encoding="utf-8")
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.DOTALL | re.IGNORECASE)
+    if not scripts:
+        raise SystemExit(f"No inline frontend script found in {page}")
+    for script in scripts:
+        with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+            handle.write(script)
+            handle.flush()
+            subprocess.run(["node", "--check", handle.name], check=True)
+        total_scripts += 1
 
 service_worker = root / "sw.js"
 subprocess.run(["node", "--check", str(service_worker)], check=True)
@@ -22,4 +24,4 @@ manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"
 if manifest.get("display") != "standalone" or not manifest.get("icons"):
     raise SystemExit("PWA manifest is missing install metadata or icons")
 
-print(f"Frontend checks passed: {len(scripts)} inline script block(s), service worker syntax, and PWA manifest.")
+print(f"Frontend checks passed: {total_scripts} inline script block(s) across workspace/admin, service worker syntax, and PWA manifest.")
