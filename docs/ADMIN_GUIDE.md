@@ -12,8 +12,9 @@ Open **Actions → Deploy Uvids Static Studio → Run workflow**. Configure the 
 - Secret `CLOUDFLARE_API_TOKEN` with Pages:Edit permission.
 - Secret `CLOUDFLARE_ACCOUNT_ID`.
 - Variable `CLOUDFLARE_PAGES_PROJECT_NAME` set to the exact existing Cloudflare Pages project.
+- Variable `UVIDS_API_BASE` set to the clean HTTPS origin of the deployed Worker API.
 
-Type `DEPLOY` to confirm. This workflow uploads only the static site files and excludes backend source, engine code, and documentation. It does not create a Pages project or configure Access. Protect `/admin.html` with Cloudflare Access after publication.
+Type `DEPLOY` to confirm. The workflow injects the Worker origin into the public studio, then uploads only the static site files; backend source, engine code, and documentation are excluded. It does not create a Pages project or configure Access. Protect `/admin.html` with Cloudflare Access after publication.
 
 ## 2. Cloudflare resources
 
