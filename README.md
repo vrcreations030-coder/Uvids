@@ -37,6 +37,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - [System architecture](docs/ARCHITECTURE.md)
 - [Internal API v1 contract](docs/API.md)
 - [Cloudflare deployment checklist](docs/DEPLOYMENT.md)
+- [Security model and known gaps](docs/SECURITY.md)
 - [Worker setup](worker/README.md)
 
 ## Current repository status
