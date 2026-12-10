@@ -68,7 +68,7 @@ A manual GitHub Actions deployment workflow is available at **Actions → Deploy
 
 Before using it, add these GitHub repository or `production` environment secrets:
 
-- `CLOUDFLARE_API_TOKEN` — scoped to the intended account with permission to deploy Workers and apply D1 migrations.
+- `CLOUDFLARE_API_TOKEN` — scoped to the intended account with Cloudflare Pages:Edit, Workers Scripts:Edit, D1:Edit, and the account-read permission required by Wrangler.
 - `CLOUDFLARE_ACCOUNT_ID` — the target Cloudflare account ID.
 
 Also configure `ADMIN_API_TOKEN` and `MEDIA_ENGINE_TOKEN` in the Cloudflare Worker secret store, and populate the real D1 ID, R2/Queue bindings, and exact HTTPS variables in `worker/wrangler.toml`. The workflow preflight blocks placeholder or incomplete bindings before any remote migration or deployment. Configure required reviewers on the GitHub `production` environment if you want an additional approval gate.
