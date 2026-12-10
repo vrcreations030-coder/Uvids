@@ -64,6 +64,24 @@ class ValidationTests(unittest.TestCase):
             self.assertIsNone(error, output)
             self.assertEqual(request["format"], output)
 
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_rejects_domain_suffix_confusion(self, _):
+        _, error = engine.validate_public_url("https://notexample.com/video")
+        self.assertEqual(error, "domain_not_enabled_by_admin")
+
+    @patch.object(engine.socket, "getaddrinfo", return_value=[
+        (None, None, None, None, ("93.184.216.34", 443)),
+        (None, None, None, None, ("10.0.0.8", 443))
+    ])
+    def test_rejects_mixed_public_and_private_dns_answers(self, _):
+        _, error = engine.validate_public_url("https://media.example.com/video")
+        self.assertEqual(error, "non_public_address_rejected")
+
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_rejects_invalid_port_syntax(self, _):
+        _, error = engine.validate_public_url("https://media.example.com:abc/video")
+        self.assertEqual(error, "host_resolution_failed")
+
 
 if __name__ == "__main__":
     unittest.main()
