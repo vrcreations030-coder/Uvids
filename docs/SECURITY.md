@@ -11,7 +11,7 @@
 - Security Guardian policy checks run before a plan is persisted; the Master Commander cannot override a deny.
 - Provider routing requires exact eligible platform and provider capability rows, verification timestamps, healthy provider status refreshed within ten minutes, and reviewed provider terms.
 - Failover candidates are restricted to the same exact capability tuple.
-- Job creation uses idempotency keys, a durable D1 outbox, atomic job claiming, and a Queue consumer.
+- Job creation uses idempotency keys, a durable D1 outbox, atomic job claiming, and a Queue consumer. Duplicate delivery of terminal jobs is a no-op; transient engine HTTP failures and timeouts are retried with bounded attempts and audit events, while permanent failures are recorded.
 - Outputs are stored privately in R2 and delivered only through an authenticated Worker route; scheduled cleanup removes expired outputs.
 - Public developer API and anonymous job submission remain disabled.
 
