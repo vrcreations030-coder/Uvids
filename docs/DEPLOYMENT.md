@@ -10,6 +10,7 @@ The frontend is dependency-free static HTML, CSS, and JavaScript. Publish the re
 - `/manifest.webmanifest`
 - `/favicon.svg`
 - `/sw.js`
+- `/admin.html` (private operations console; requires internal bearer token)
 
 Use HTTPS so browser service-worker and install features are available.
 
@@ -27,13 +28,14 @@ The database name must match the name created in Cloudflare.
 
 ## 3. Configure Worker secrets and origin
 
-Set `ADMIN_API_TOKEN` as a Worker secret, not a plain-text committed variable:
+Set both `ADMIN_API_TOKEN` and `MEDIA_ENGINE_TOKEN` as Worker secrets, not plain-text committed variables:
 
 ```sh
 npx wrangler secret put ADMIN_API_TOKEN
+npx wrangler secret put MEDIA_ENGINE_TOKEN
 ```
 
-Set `APP_ORIGIN` to the exact HTTPS origin of the static frontend in Worker variables. Do not include a path or trailing slash. Deploy the Worker:
+Set `APP_ORIGIN` to the exact HTTPS origin of the static frontend in Worker variables. Set `MEDIA_ENGINE_URL` to the protected HTTPS ingress for the separate media engine. Do not include a path or trailing slash in `APP_ORIGIN`. Deploy the Worker:
 
 ```sh
 npx wrangler deploy
@@ -43,7 +45,7 @@ npx wrangler deploy
 
 After the Worker has a real HTTPS URL, set the `data-api-base` attribute on the root `<html>` element in `index.html` to that public API origin. This URL is not a secret. Never put the admin bearer token in frontend HTML, JavaScript, local storage, or a public build variable.
 
-The visible health indicator checks only `GET /api/v1/health`. It does not mean extraction providers are connected.
+The visible workspace health indicator checks only `GET /api/v1/health`. Open `/admin.html` to connect with the Worker URL and internal token, manage jobs, attest individually reviewed capabilities, and run the engine health check. The admin token is held in page memory and cleared when the page exits.
 
 ## 5. Required pre-production work
 
@@ -60,9 +62,25 @@ Do not announce production readiness until all items are completed and tested:
 - Monitoring, abuse handling, privacy notice, retention policy, and incident process reviewed.
 - Public developer API remains disabled until explicit approval.
 
-## Current limitations
+## Current implementation boundary
 
-The current repository has a static installable shell, Worker API foundation, D1 migrations, deterministic planning, persistent-job routes, provider eligibility selection, and an hourly aggregate report handler. It does not yet have an active D1 binding, deployed Worker, queue consumer, connected media provider, extraction engine, FFmpeg service, or production credentials. No real media is downloaded by the current build.
+The repository includes source for the static PWA, internal Worker API, D1 migrations, durable job lifecycle, Queue dispatch/consumer, private R2 output delivery/expiry cleanup, provider eligibility gates, deterministic agent-stage activity, hourly reports, admin console, and isolated Docker media engine.
+
+None of those Cloudflare resources or the engine are deployed by the presence of source files. No platform capability is pre-approved. Only metadata inspection and download have an engine execution path; transcript, creator-pack, and visual AI are not connected. No live end-to-end media download has been verified.
+
+## 5. Required pre-production work
+
+Do not announce production readiness until all items are completed and tested:
+
+- D1 remote migrations applied and verified.
+- R2 bucket and Queue producer/consumer plus dead-letter queue created and bound.
+- Worker secrets and exact CORS origin configured.
+- Dedicated engine hosted behind protected HTTPS ingress; host port remains loopback-only.
+- Host/network egress firewall blocks private, loopback, link-local, reserved, and metadata ranges and permits only reviewed platform/CDN destinations.
+- Provider-specific terms and capability evidence reviewed and registered one exact platform/operation/format at a time.
+- Controlled end-to-end tests for inspect, authorized download, private output retrieval, expiry cleanup, and failure handling.
+- Authentication/session/RBAC, rate limiting, quotas, privacy notice, retention policy, monitoring, and incident process reviewed.
+- Public developer API remains disabled until explicit approval.
 
 ## 6. Dedicated media compute (optional, not enabled)
 
@@ -80,4 +98,4 @@ Do not enable this route or incur paid usage without the account owner's explici
 
 ## 7. Optional isolated media engine
 
-The `engine/` directory contains a Dockerized yt-dlp/FFmpeg service and validation tests. It is not deployed or connected to the Worker. Read [engine/README.md](../engine/README.md) first. Deploy only on private dedicated compute with strict outbound egress firewall rules. Set `UVIDS_ENGINE_TOKEN` and a narrowly reviewed `UVIDS_ALLOWED_DOMAINS`; never expose port 8788 directly to the public internet. The hostname validation is not sufficient by itself to prevent SSRF because extractors may follow CDN/manifest hosts and DNS can change. No engine deployment or provider terms approval is implied by the committed code.
+The `engine/` directory contains a Dockerized yt-dlp/FFmpeg service and validation tests. It is not deployed or connected to the Worker. Read [engine/README.md](../engine/README.md) first. The Compose file binds the host port to `127.0.0.1:8788`; put a protected HTTPS ingress or Cloudflare Tunnel in front of it. Set `UVIDS_ENGINE_TOKEN` and a narrowly reviewed `UVIDS_ALLOWED_DOMAINS`. Strict outbound egress firewall rules are mandatory because extractors may follow CDN/manifest hosts and DNS can change. No engine deployment or provider terms approval is implied by the committed code.
