@@ -6,6 +6,7 @@
 - Internal bearer-token API for catalog, job management, provider routing, capability attestation, and operations.
 - D1 schema migrations for jobs, agent tasks/activity, provider/platform capabilities, audit events, reports, dispatch outbox, and private output metadata.
 - Queue consumer for the current `inspect` and `download` job pipeline.
+- Five-minute engine health probe; provider eligibility requires a recent successful health record (ten-minute freshness window).
 - R2 private output storage with a 24-hour expiry record and scheduled cleanup.
 - Isolated engine HTTP bridge using the server-configured HTTPS URL and a Worker secret.
 - Internal admin console at the frontend `/admin.html`.
