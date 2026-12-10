@@ -32,6 +32,11 @@ A public-media workflow and creator intelligence platform by BASARI INFOTECH.
 
 Agents are not considered operational until their tools, permissions, telemetry, and tests are implemented.
 
+## Documentation
+- [System architecture](docs/ARCHITECTURE.md)
+- [Internal API v1 contract](docs/API.md)
+- [Worker setup](worker/README.md)
+
 ## Current repository status
 - Responsive frontend foundation is committed.
 - Cloudflare Worker API foundation is committed: health, internal agent/platform catalog, URL inspection, and orchestrator planning.
