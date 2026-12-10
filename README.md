@@ -39,6 +39,7 @@ These are named role assignments in the product. They are not human accounts or 
 
 ## Documentation
 - [System architecture](docs/ARCHITECTURE.md)
+- [Named agent roster and operating model](docs/AGENT_ROSTER.md)
 - [Internal API v1 contract](docs/API.md)
 - [Cloudflare deployment checklist](docs/DEPLOYMENT.md)
 - [Security model and known gaps](docs/SECURITY.md)
