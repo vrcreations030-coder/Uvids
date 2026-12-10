@@ -5,6 +5,7 @@ A public-media workflow and creator intelligence platform by BASARI INFOTECH.
 ## Product principles
 - Support publicly accessible media only, subject to platform terms, copyright, and provider capabilities.
 - Never bypass DRM, private content, login walls, passwords, or access controls.
+- Require explicit rights confirmation for processing tasks, in addition to public accessibility and provider/platform eligibility.
 - Never show a download as successful until a real provider result has been validated.
 - Internal/admin API access first. Public developer API remains disabled until explicitly approved.
 - Keep privileged credentials server-side; never ship secrets to the browser.
