@@ -222,3 +222,12 @@ test("latest hourly report returns stored report JSON", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.report.periodStart, "2026-12-10T10:00:00.000Z");
 });
+
+test("platform catalog reports recognized platforms without claiming connected adapters", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/platforms", { headers: auth }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.platforms.length >= 20);
+  assert.equal(body.connectedAdapters, 0);
+  assert.ok(body.platforms.every(platform => platform.status === "adapter-not-connected"));
+});
