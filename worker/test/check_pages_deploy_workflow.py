@@ -15,7 +15,8 @@ def main() -> None:
         "secrets.CLOUDFLARE_API_TOKEN",
         "secrets.CLOUDFLARE_ACCOUNT_ID",
         "vars.CLOUDFLARE_PAGES_PROJECT_NAME",
-        "cp index.html admin.html favicon.svg manifest.webmanifest sw.js _headers dist/",
+        "vars.UVIDS_API_BASE",
+        "python3 worker/test/prepare_pages.py dist",
         "wrangler@4 pages deploy dist",
         "--project-name",
         "--branch main",
@@ -23,7 +24,7 @@ def main() -> None:
     missing = [item for item in required if item not in source]
     if missing:
         raise SystemExit("Pages deployment workflow missing: " + ", ".join(missing))
-    if "on:\n  push:" in source or "on:\n  pull_request:" in source:
+    if "on:\\n  push:" in source or "on:\\n  pull_request:" in source:
         raise SystemExit("Pages production deployment must remain manual-only.")
     print("Pages deployment workflow guardrails passed.")
 
