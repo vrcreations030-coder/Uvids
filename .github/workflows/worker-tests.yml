@@ -27,3 +27,5 @@ jobs:
       - name: Validate D1 migrations with SQLite
         working-directory: worker
         run: python3 test/check_migrations.py
+      - name: Check frontend JavaScript syntax
+        run: python3 worker/test/check_frontend.py
