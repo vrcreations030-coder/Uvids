@@ -48,10 +48,10 @@ class QueueD1 {
   }
   async batch(statements) {
     for (const statement of statements) {
-      if (statement.sql.startsWith("UPDATE agent_tasks SET state = ?")) {
+      if (statement.sql.startsWith("UPDATE agent_tasks SET state = ?, error_code") && statement.sql.includes("WHERE id = ?")) {
         const task = [...this.tasks.values()].find(item => item.id === statement.args[3]);
         if (task) { task.state = statement.args[0]; task.error_code = statement.args[1]; }
-      } else if (statement.sql.startsWith("UPDATE agent_tasks SET state = ?, error_code")) {
+      } else if (statement.sql.startsWith("UPDATE agent_tasks SET state = ?, error_code") && statement.sql.includes("WHERE job_id = ?")) {
         for (const task of this.tasks.values()) {
           if (["planned", "queued", "running"].includes(task.state)) {
             task.state = statement.args[0];
