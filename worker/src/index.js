@@ -165,7 +165,7 @@ export default {
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel) {
@@ -221,6 +221,56 @@ export default {
     }
 
 
+
+    if (path === "/api/v1/media/engine/inspect" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      if (!env.MEDIA_ENGINE_URL || !env.MEDIA_ENGINE_TOKEN) return json({ error: "media_engine_not_configured" }, 503, headers);
+      const parsed = await readJsonLimited(request, 8192);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
+      if (!body || body.publicMedia !== true || typeof body.url !== "string" || body.url.length > 4096) {
+        return json({ error: "invalid_inspection_request" }, 400, headers);
+      }
+      let target;
+      try { target = new URL(body.url); } catch { return json({ error: "invalid_url" }, 400, headers); }
+      if (target.protocol !== "https:" || target.username || target.password || isPrivateHost(target.hostname)) {
+        return json({ error: "url_rejected" }, 400, headers);
+      }
+      const platform = platformFor(target.hostname);
+      if (!platform) return json({ error: "platform_not_catalogued" }, 422, headers);
+      let engineUrl;
+      try {
+        engineUrl = new URL(env.MEDIA_ENGINE_URL);
+        if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
+      } catch {
+        return json({ error: "invalid_engine_configuration" }, 503, headers);
+      }
+      const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id WHERE c.platform_id = ? AND c.operation = 'inspect' AND c.access_mode = 'public_page' AND c.format = 'metadata'")
+        .bind(platform.id).all();
+      const rows = result.results || [];
+      const routeChoice = selectEligibleProviders({
+        platformId: platform.id, operation: "inspect", accessMode: "public_page", format: "metadata",
+        providers: rows.map(row => ({ id: row.provider_id, display_name: row.display_name, adapter_key: row.adapter_key, status: row.provider_status, terms_reviewed_at: row.terms_reviewed_at, latency_ms: row.latency_ms })),
+        capabilities: rows.map(row => ({ provider_id: row.provider_id, platform_id: row.platform_id, operation: row.operation, access_mode: row.access_mode, format: row.format, status: row.capability_status, verified_at: row.verified_at }))
+      });
+      if (!routeChoice.eligible) return json({ error: "no_eligible_provider", route: routeChoice }, 409, headers);
+      if (routeChoice.selected.adapterKey !== "uvids-isolated-engine") {
+        return json({ error: "selected_adapter_not_connected", selectedProvider: routeChoice.selected.name }, 501, headers);
+      }
+      try {
+        const upstream = await fetch(new URL("/v1/inspect", engineUrl), {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ url: body.url }),
+          signal: AbortSignal.timeout(65000)
+        });
+        const payload = await upstream.json().catch(() => ({ error: "invalid_engine_response" }));
+        if (!upstream.ok) return json({ error: "media_engine_rejected", upstreamStatus: upstream.status, detail: payload }, upstream.status >= 500 ? 502 : 422, headers);
+        return json({ inspected: true, extractionStarted: false, platform: platform.name, provider: routeChoice.selected.name, metadata: payload }, 200, headers);
+      } catch {
+        return json({ error: "media_engine_unreachable" }, 502, headers);
+      }
+    }
 
     if (path === "/api/v1/providers/route" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
