@@ -1,4 +1,5 @@
 import { createPlan } from "./orchestrator.js";
+import { selectEligibleProviders } from "./provider-router.js";
 
 const AGENTS = [
   ["master-commander", "Master Commander", "Plans and coordinates bounded tasks."],
@@ -113,7 +114,7 @@ export default {
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel) {
@@ -140,6 +141,23 @@ export default {
     }
 
 
+
+    if (path === "/api/v1/providers/route" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const length = Number(request.headers.get("Content-Length") || 0);
+      if (length > 4096) return json({ error: "payload_too_large" }, 413, headers);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      if (!body || !["platformId", "operation", "accessMode"].every(key => typeof body[key] === "string" && body[key].length > 0) || (body.format !== undefined && typeof body.format !== "string")) {
+        return json({ error: "invalid_route_request" }, 400, headers);
+      }
+      const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id WHERE c.platform_id = ? AND c.operation = ? AND c.access_mode = ? AND (? IS NULL OR c.format = ?)")
+        .bind(body.platformId, body.operation, body.accessMode, body.format || null, body.format || null).all();
+      const rows = result.results || [];
+      const providers = rows.map(row => ({ id: row.provider_id, display_name: row.display_name, status: row.provider_status, terms_reviewed_at: row.terms_reviewed_at, latency_ms: row.latency_ms }));
+      const capabilities = rows.map(row => ({ provider_id: row.provider_id, platform_id: row.platform_id, operation: row.operation, access_mode: row.access_mode, format: row.format, status: row.capability_status, verified_at: row.verified_at }));
+      return json(selectEligibleProviders({ platformId: body.platformId, operation: body.operation, accessMode: body.accessMode, format: body.format || null, providers, capabilities }), 200, headers);
+    }
 
     if (path === "/api/v1/ops/summary" && request.method === "GET") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
