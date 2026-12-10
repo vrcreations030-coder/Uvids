@@ -45,5 +45,7 @@ jobs:
         run: |
           cp engine/.env.example engine/.env
           docker compose -f engine/compose.yaml config --quiet
+      - name: Build isolated media engine image
+        run: docker build --tag uvids-isolated-engine:ci ./engine
       - name: Test isolated media engine validation
         run: python3 -m unittest discover -s engine -p "test_*.py" -v
