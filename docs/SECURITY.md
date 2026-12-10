@@ -9,7 +9,7 @@
 - The isolated engine enforces an administrator-maintained domain allowlist, HTTPS on the standard port, resolves host DNS and rejects non-global addresses, accepts no cookies/netrc/local config, and limits request size, download time, and output size.
 - Download jobs require explicit user rights confirmation.
 - Security Guardian policy checks run before a plan is persisted; the Master Commander cannot override a deny.
-- Provider routing requires exact eligible platform and provider capability rows, verification timestamps, healthy provider status, and reviewed provider terms.
+- Provider routing requires exact eligible platform and provider capability rows, verification timestamps, healthy provider status refreshed within ten minutes, and reviewed provider terms.
 - Failover candidates are restricted to the same exact capability tuple.
 - Job creation uses idempotency keys, a durable D1 outbox, atomic job claiming, and a Queue consumer.
 - Outputs are stored privately in R2 and delivered only through an authenticated Worker route; scheduled cleanup removes expired outputs.
