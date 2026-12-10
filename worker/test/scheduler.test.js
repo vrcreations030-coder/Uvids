@@ -29,7 +29,7 @@ test("hourly Secretary scheduler persists an operations snapshot", async () => {
 
 test("hourly scheduler safely no-ops without D1", async () => {
   const results = await worker.scheduled({ cron: "0 * * * *", scheduledTime: Date.UTC(2026, 11, 10, 12) }, {}, { waitUntil: promise => promise });
-  const result = results[1].value;
+  const result = results[2].value;
   assert.equal(result.stored, false);
   assert.equal(result.reason, "database_not_configured");
 });
