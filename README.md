@@ -52,8 +52,8 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - Provider routing requires both platform and provider capability records, verification timestamps, healthy provider status, and reviewed terms. No provider/platform is automatically marked eligible.
 - Isolated Docker engine source uses yt-dlp + FFmpeg, no cookies/netrc, HTTPS and domain checks, DNS public-address validation, rights confirmation, fixed formats, output/time limits, and loopback-only host port binding.
 - Deterministic hourly operations reports and an internal Secretary report endpoint are implemented in source.
-- Latest verified CI run `48539106505`: 42/42 Worker tests, 7/7 engine validation tests, Worker syntax, all D1 migrations, workspace/admin frontend syntax, service worker syntax, and PWA manifest checks passed.
-- CI validates repository code only. Cloudflare resources, secrets, protected engine hosting, network egress firewall, provider capability reviews, and production deployment are not configured yet.
+- Latest verified CI run `48550943898`: 56/56 Worker tests and 16/16 isolated engine tests passed; Wrangler template, frontend syntax, D1 migrations, Compose validation, and Docker image build also passed.
+- CI validates repository code only; it does not prove a live Cloudflare deployment or end-to-end media download. Cloudflare resources, secrets, protected engine hosting, network egress firewall, provider capability reviews, and production deployment are not configured yet.
 - Current queue execution supports only metadata inspection and download. Transcript, creator-pack, and visual AI tasks are not connected; the ten agent roles are not independent LLM agents.
 - Public anonymous job submission and public developer API remain disabled; initial access is internal/admin only.
 
