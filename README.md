@@ -41,11 +41,13 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - [Worker setup](worker/README.md)
 
 ## Current repository status
-- Responsive frontend foundation is committed.
-- Cloudflare Worker API foundation is committed: health, internal agent/platform catalog, URL inspection, and orchestrator planning.
+- Responsive installable PWA frontend is committed, including an honest API health indicator and static offline shell.
+- Cloudflare Worker API foundation is committed: health, internal agent/platform catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
 - Internal job create/status routes and a D1 migration for jobs, agent tasks, and audit logs are committed.
 - Initial orchestrator policy tests are committed; GitHub Actions now runs tests and syntax checks.
-- D1 migrations now define platform/provider registries and operational records; the D1 binding, queue consumer, real agent execution, media providers, FFmpeg processing, storage, and deployment are not yet configured or operational.
+- D1 migrations define job, agent, platform, provider, capability, security, cost, retention, and report records. The provider router only selects eligible routes; it does not call a provider.
+- A scheduled hourly aggregate report handler and queued-job cancellation are implemented in code.
+- D1 binding, queue consumer, real agent execution, media providers, FFmpeg processing, storage, and deployment are not yet configured or operational.
 
 ### Internal API routes
 - `GET /api/v1/health` — public, non-sensitive health check.
