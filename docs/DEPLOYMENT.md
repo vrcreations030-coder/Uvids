@@ -10,9 +10,9 @@ The frontend is dependency-free static HTML, CSS, and JavaScript. Publish the re
 - `/manifest.webmanifest`
 - `/favicon.svg`
 - `/sw.js`
-- `/admin.html` (private operations console; requires internal bearer token)
+- `/admin.html` (static admin UI shell; its API actions require the internal bearer token. Protect the page path itself with Cloudflare Access or equivalent).
 
-Use HTTPS so browser service-worker and install features are available.
+Use HTTPS so browser service-worker and install features are available. Configure a Cloudflare Access self-hosted application for `/admin.html` (and any future private admin routes) before public deployment; the page is only a static shell, while the Worker independently enforces its bearer token.
 
 ## 2. Create D1
 
