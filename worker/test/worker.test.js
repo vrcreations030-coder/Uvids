@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+
+const env = { ADMIN_API_TOKEN: "test-secret", APP_ORIGIN: "https://studio.example" };
+const auth = { Authorization: "Bearer test-secret" };
+
+test("health endpoint is public and reports no active extraction", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/health"), {});
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.status, "ok");
+  assert.equal(body.mediaProvidersConnected, 0);
+});
+
+test("internal agent catalog rejects missing credentials", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/agents"), env);
+  assert.equal(response.status, 401);
+});
+
+test("internal agent catalog labels every agent as planned", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/agents", { headers: auth }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.operational, 0);
+  assert.ok(body.agents.every(agent => agent.status === "planned"));
+});
+
+test("URL inspection is syntax-only and never starts extraction", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/media/inspect", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ url: "https://youtube.com/watch?v=abc" })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.platform, "YouTube");
+  assert.equal(body.extractionStarted, false);
+});
+
+test("URL inspection rejects non-HTTPS targets", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/media/inspect", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ url: "http://example.com/video" })
+  }), env);
+  assert.equal(response.status, 400);
+});
+
+test("job creation fails closed when D1 is not configured", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/jobs", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ task: "inspect", publicMedia: true })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
+test("operations summary requires D1 and internal credentials", async () => {
+  const denied = await worker.fetch(new Request("https://api.example/api/v1/ops/summary"), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request("https://api.example/api/v1/ops/summary", { headers: auth }), env);
+  assert.equal(unavailable.status, 503);
+});
