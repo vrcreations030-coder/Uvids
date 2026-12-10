@@ -19,6 +19,10 @@ class ValidationTests(unittest.TestCase):
         _, error = engine.validate_public_url("https://youtube.com/watch?v=1")
         self.assertEqual(error, "domain_not_enabled_by_admin")
 
+    def test_rejects_non_standard_https_port(self):
+        _, error = engine.validate_public_url("https://media.example.com:8443/video")
+        self.assertEqual(error, "non_standard_port_rejected")
+
     def test_rejects_embedded_credentials_and_http(self):
         _, error = engine.validate_public_url("http://user:pass@example.com/video")
         self.assertEqual(error, "https_url_without_credentials_required")
