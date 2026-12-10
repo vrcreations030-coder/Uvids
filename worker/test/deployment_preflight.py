@@ -73,8 +73,9 @@ def validate(config: dict) -> list[str]:
     variables = config.get("vars", {})
     if not _https_origin(variables.get("APP_ORIGIN")):
         errors.append("APP_ORIGIN must be the real HTTPS site origin (no path, query, or fragment).")
-    if not _https_origin(variables.get("MEDIA_ENGINE_URL"), allow_root_slash=True):
-        errors.append("MEDIA_ENGINE_URL must be the real standard-port HTTPS engine origin (no path, query, or fragment).")
+    engine_url = variables.get("MEDIA_ENGINE_URL")
+    if engine_url is not None and not _https_origin(engine_url, allow_root_slash=True):
+        errors.append("MEDIA_ENGINE_URL, when configured, must be the real standard-port HTTPS engine origin (no path, query, or fragment).")
     if {"ADMIN_API_TOKEN", "MEDIA_ENGINE_TOKEN"} & {str(key).upper() for key in variables}:
         errors.append("Secret tokens must be stored as Worker secrets, never in vars.")
 
@@ -92,6 +93,10 @@ def self_test() -> None:
     candidate["vars"]["APP_ORIGIN"] = "https://studio.example.org"
     candidate["vars"]["MEDIA_ENGINE_URL"] = "https://engine.example.org"
     assert validate(candidate) == [], validate(candidate)
+
+    staged = copy.deepcopy(candidate)
+    staged["vars"].pop("MEDIA_ENGINE_URL")
+    assert validate(staged) == [], validate(staged)
 
     invalid = copy.deepcopy(candidate)
     invalid["vars"]["MEDIA_ENGINE_URL"] = "https://engine.example.org:8443/private"
