@@ -1,0 +1,46 @@
+name: Deploy Uvids Static Studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Type DEPLOY to publish the public studio and admin shell to Cloudflare Pages"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uvids-pages-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm_production == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare static-only publish directory
+        run: |
+          set -eu
+          mkdir -p dist
+          cp index.html admin.html favicon.svg manifest.webmanifest sw.js _headers dist/
+          test -s dist/index.html
+          test -s dist/admin.html
+          test ! -e dist/worker
+          test ! -e dist/engine
+          test ! -e dist/docs
+      - name: Validate Pages configuration
+        env:
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
+        run: |
+          test -n "$PAGES_PROJECT" || { echo "Set production environment variable CLOUDFLARE_PAGES_PROJECT_NAME"; exit 1; }
+      - name: Deploy static studio
+        run: npx --yes wrangler@4 pages deploy dist --project-name "$CLOUDFLARE_PAGES_PROJECT_NAME" --branch main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
