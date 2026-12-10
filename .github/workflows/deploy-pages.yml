@@ -23,17 +23,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare static-only publish directory
+      - name: Prepare and validate static-only publish directory
+        env:
+          UVIDS_API_BASE: ${{ vars.UVIDS_API_BASE }}
         run: |
-          set -eu
-          mkdir -p dist
-          cp index.html admin.html favicon.svg manifest.webmanifest sw.js _headers dist/
+          test -n "$UVIDS_API_BASE" || { echo "Set production environment variable UVIDS_API_BASE to the deployed Worker HTTPS origin"; exit 1; }
+          python3 worker/test/prepare_pages.py dist
           test -s dist/index.html
           test -s dist/admin.html
           test ! -e dist/worker
           test ! -e dist/engine
           test ! -e dist/docs
-      - name: Validate Pages configuration
+      - name: Validate Pages project configuration
         env:
           PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
         run: |
