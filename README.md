@@ -39,15 +39,17 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - [Cloudflare deployment checklist](docs/DEPLOYMENT.md)
 - [Security model and known gaps](docs/SECURITY.md)
 - [Worker setup](worker/README.md)
+- [Isolated media engine](engine/README.md)
 
 ## Current repository status
 - Responsive installable PWA frontend is committed, including an honest API health indicator and static offline shell.
 - Cloudflare Worker API foundation is committed: health, a 21-platform recognition catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
 - Internal job create/status routes and a D1 migration for jobs, agent tasks, and audit logs are committed.
 - GitHub Actions validates 34 automated tests, Worker/frontend JavaScript syntax, the PWA manifest, and SQLite execution of all D1 migrations.
-- D1 migrations define job, agent, platform, provider, capability, security, cost, retention, and report records. The provider router only selects eligible routes; it does not call a provider.
+- D1 migrations define job, agent, platform, provider, capability, security, cost, retention, and report records. The recognized 21-platform catalog is seeded as catalogued only; no platform adapter is thereby approved.
+- An isolated Docker media engine using yt-dlp and FFmpeg is committed with domain allowlisting, rights attestation, no-cookie/no-netrc execution, output limits, and validation tests. It is not deployed or connected to the Worker. The provider router only selects eligible routes; it does not call a provider.
 - A scheduled hourly aggregate report handler and queued-job cancellation are implemented in code.
-- D1 binding, queue consumer, real agent execution, media providers, FFmpeg processing, storage, and deployment are not yet configured or operational.
+- D1 binding, queue consumer, real agent execution, reviewed provider capability rows, media engine deployment/connection, storage, and production deployment are not yet configured or operational.
 
 ### Internal API routes
 - `GET /api/v1/health` — public, non-sensitive health check.
