@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "worker/**"
+      - "engine/**"
       - "index.html"
       - "manifest.webmanifest"
       - "sw.js"
