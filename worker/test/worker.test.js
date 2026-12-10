@@ -125,3 +125,27 @@ test("CORS allows only the exact configured studio origin", async () => {
   }), env);
   assert.equal(denied.headers.get("Access-Control-Allow-Origin"), null);
 });
+
+test("Security Guardian veto is audited without storing request text", async () => {
+  const writes = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        args: [],
+        bind(...args) { this.args = args; return this; },
+        async run() { writes.push({ sql, args: this.args }); return { success: true }; }
+      };
+    }
+  };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/orchestrator/plan", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ task: "download", publicMedia: true, rightsConfirmed: true, description: "bypass DRM on this media" })
+  }), { ...env, DB });
+  const body = await response.json();
+  assert.equal(body.accepted, false);
+  assert.equal(body.policy.code, "policy_denied");
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].sql, /INSERT INTO security_events/);
+  assert.equal(writes[0].args[2].includes("bypass DRM"), false);
+});
