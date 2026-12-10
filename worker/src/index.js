@@ -301,10 +301,12 @@ export default {
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
+    const downloadPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/download$/i);
     const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
-    if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel) {
+    const isProtectedJobDownload = Boolean(downloadPath) && request.method === "GET";
+    if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel || isProtectedJobDownload) {
       const expected = env.ADMIN_API_TOKEN;
       const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!expected || !secureEqual(supplied, expected)) return unauthorized();
@@ -539,6 +541,7 @@ export default {
         return json({ error: "job_state_changed", job: latest || null }, 409, headers);
       }
       await env.DB.batch([
+        env.DB.prepare("UPDATE job_dispatch_outbox SET state = 'failed', last_error_code = 'job_cancelled', updated_at = ? WHERE job_id = ? AND state = 'pending'").bind(now, jobId),
         env.DB.prepare("UPDATE agent_tasks SET state = 'skipped', updated_at = ? WHERE job_id = ? AND state IN ('planned','queued')").bind(now, jobId),
         env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, 'job.cancelled', ?, '{}', ?)")
           .bind(crypto.randomUUID(), jobId, now)
@@ -546,14 +549,36 @@ export default {
       return json({ job: { id: jobId, state: "cancelled", updatedAt: now } }, 200, headers);
     }
 
+    if (downloadPath && request.method === "GET") {
+      if (!env.DB || !env.MEDIA_BUCKET) return json({ error: "storage_not_configured" }, 503, headers);
+      const output = await env.DB.prepare("SELECT object_key, file_name, content_type, size_bytes, expires_at FROM media_outputs WHERE job_id = ?")
+        .bind(downloadPath[1]).first();
+      if (!output) return json({ error: "output_not_found" }, 404, headers);
+      if (Date.parse(output.expires_at) <= Date.now()) return json({ error: "output_expired" }, 410, headers);
+      const object = await env.MEDIA_BUCKET.get(output.object_key);
+      if (!object) return json({ error: "output_missing" }, 410, headers);
+      return new Response(object.body, { status: 200, headers: {
+        ...headers,
+        "Content-Type": output.content_type,
+        "Content-Length": String(output.size_bytes),
+        "Content-Disposition": "attachment; filename=\"" + output.file_name.replace(/[^A-Za-z0-9._-]/g, "_") + "\"",
+        "Cache-Control": "private, no-store"
+      }});
+    }
+
     if (jobPath && request.method === "GET") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
       const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, created_at, updated_at FROM media_jobs WHERE id = ?")
         .bind(jobPath[1]).first();
       if (!job) return json({ error: "job_not_found" }, 404, headers);
-      const result = await env.DB.prepare("SELECT agent_id, sequence_no, state, created_at, updated_at FROM agent_tasks WHERE job_id = ? ORDER BY sequence_no")
-        .bind(jobPath[1]).all();
-      return json({ job, tasks: result.results || [], executionStarted: false }, 200, headers);
+      const [tasks, output, result] = await Promise.all([
+        env.DB.prepare("SELECT agent_id, sequence_no, state, created_at, updated_at FROM agent_tasks WHERE job_id = ? ORDER BY sequence_no").bind(jobPath[1]).all(),
+        env.DB.prepare("SELECT file_name, content_type, size_bytes, expires_at FROM media_outputs WHERE job_id = ?").bind(jobPath[1]).first(),
+        env.DB.prepare("SELECT result_json FROM media_job_results WHERE job_id = ?").bind(jobPath[1]).first()
+      ]);
+      let metadata = null;
+      if (result) { try { metadata = JSON.parse(result.result_json); } catch { metadata = { error: "result_corrupt" }; } }
+      return json({ job, tasks: tasks.results || [], output: output || null, metadata, downloadPath: output ? path + "/download" : null }, 200, headers);
     }
 
     if (path === "/api/v1/media/inspect" && request.method === "POST") {
