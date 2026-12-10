@@ -199,3 +199,26 @@ test("provider route API returns only healthy, terms-reviewed exact capabilities
   assert.equal(body.selected.id, "official-a");
   assert.deepEqual(body.failoverCandidates, []);
 });
+
+test("latest hourly report route is internal and fails closed without D1", async () => {
+  const denied = await worker.fetch(new Request("https://api.example/api/v1/reports/hourly/latest"), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request("https://api.example/api/v1/reports/hourly/latest", { headers: auth }), env);
+  assert.equal(unavailable.status, 503);
+});
+
+test("latest hourly report returns stored report JSON", async () => {
+  const DB = {
+    prepare() {
+      return {
+        async first() {
+          return { report_json: JSON.stringify({ periodStart: "2026-12-10T10:00:00.000Z", jobs: [] }), generated_at: "2026-12-10T11:00:00.000Z" };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/reports/hourly/latest", { headers: auth }), { ...env, DB });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.report.periodStart, "2026-12-10T10:00:00.000Z");
+});
