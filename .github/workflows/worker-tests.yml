@@ -14,6 +14,7 @@ on:
       - ".github/workflows/worker-tests.yml"
       - ".github/workflows/deploy-pages.yml"
       - "worker/test/check_pages_deploy_workflow.py"
+      - "worker/test/prepare_pages.py"
       - ".github/workflows/deploy-worker.yml"
       - ".github/workflows/deploy-pages.yml"
       - "worker/test/check_pages_deploy_workflow.py"
@@ -54,6 +55,8 @@ jobs:
         run: python3 worker/test/check_deploy_workflow.py
       - name: Validate guarded manual Pages deployment workflow
         run: python3 worker/test/check_pages_deploy_workflow.py
+      - name: Test static Pages artifact preparation
+        run: python3 worker/test/prepare_pages.py --self-test
       - name: Check frontend JavaScript syntax
         run: python3 worker/test/check_frontend.py
       - name: Validate isolated engine Compose configuration
