@@ -1,19 +1,19 @@
 # Uvids PRO — Internal API Contract (v1)
 
-All routes except health are internal/admin-only. Send `Authorization: Bearer <token>`. The token is the Worker secret `ADMIN_API_TOKEN`; never expose it in frontend code, local storage, or public build variables.
+All routes except `GET /api/v1/health` are internal/admin-only. Send `Authorization: Bearer <token>` using the Worker secret `ADMIN_API_TOKEN`. Never expose this token in public frontend code or build variables.
 
 ## Health
 
 `GET /api/v1/health`
 
-Public and non-sensitive. Returns service identity, whether D1 is configured, and explicit flags for media execution and public developer API availability. A healthy Worker response does not mean media providers or agents are operational.
+Returns Worker identity, D1/engine/queue/storage configuration flags, count of provider capabilities that pass both platform and provider eligibility checks, `agentsOperational`, and public developer API state. The health endpoint is configuration/registry status; use the internal engine health route to check engine reachability.
 
-## Internal catalog and operations
+## Catalog and operations
 
-- `GET /api/v1/agents` — role catalog; current agent statuses remain `planned`.
-- `GET /api/v1/platforms` — recognized platform domains; recognition does not mean a download adapter is connected.
-- `GET /api/v1/ops/summary` — aggregate job, task, provider, platform, and recent security-event counts; requires D1.
-- `GET /api/v1/reports/hourly/latest` — latest stored deterministic Secretary report; requires D1 and returns 404 until the first scheduled report exists.
+- `GET /api/v1/agents` — planned role catalog; not proof of operational AI agents.
+- `GET /api/v1/platforms` — recognized platform domains; not proof of extraction support.
+- `GET /api/v1/ops/summary` — job, agent-task, provider, platform, and recent security-event counts; D1 required.
+- `GET /api/v1/reports/hourly/latest` — latest deterministic scheduled operations report; D1 required.
 
 ## Plan a task
 
@@ -29,37 +29,49 @@ Example:
 }
 ```
 
-This returns a plan only. It does not execute agents or contact providers. `publicMedia: true` is a user declaration, not proof of rights or platform eligibility. Processing tasks (`download`, `transcribe`, `creator_pack`) also require `rightsConfirmed: true`; this is an attestation, not automated rights verification. Provider terms and capability checks remain mandatory.
+Returns a plan only. It does not run agents or contact providers. Processing tasks require `rightsConfirmed: true`; this is a user attestation, not proof of rights. Provider terms and capability checks remain mandatory.
 
-The independent Security Guardian reviews the request before the orchestrator creates a plan. A veto returns no tasks.
+## Create a job
 
-## Create a durable job
+`POST /api/v1/jobs` requires D1.
 
-`POST /api/v1/jobs` requires the D1 `DB` binding.
-
-Example:
+Inspect example:
 
 ```json
 {
-  "task": "creator_pack",
-  "publicMedia": true,
-  "rightsConfirmed": true,
-  "description": "Create a creator pack from media I have permission to use"
+  "task": "inspect",
+  "url": "https://public.example/video",
+  "publicMedia": true
 }
 ```
 
-Optional `Idempotency-Key` header: 8–128 characters from `A-Z a-z 0-9 . _ : -`. Repeating a key returns the existing job rather than creating a duplicate.
+Download example:
 
-The endpoint stores the job as `queued` and its agent tasks as `planned`. It does not start execution.
+```json
+{
+  "task": "download",
+  "url": "https://public.example/video",
+  "publicMedia": true,
+  "rightsConfirmed": true,
+  "format": "720p"
+}
+```
 
-## Read and cancel a job
+Supported download formats: `Original quality`, `1080p`, `720p`, `Audio · MP3`. Optional `Idempotency-Key` header accepts 8–128 characters from `A-Z a-z 0-9 . _ : -`.
 
-- `GET /api/v1/jobs/:id` — returns the job and ordered agent task states.
-- `POST /api/v1/jobs/:id/cancel` — cancels a queued job before execution; planned/queued agent tasks become skipped. Running or completed jobs are not cancellable through this route.
+The endpoint creates a durable queued job and planned agent tasks. If a Queue binding is present, it sends a message; otherwise the job remains queued. Execution still requires an eligible provider, reachable engine, and (for downloads) R2 storage.
 
-## Provider eligibility routing
+Current engine dispatch supports only `inspect` and `download`. `transcribe` and `creator_pack` are not connected to execution.
 
-`POST /api/v1/providers/route` requires D1.
+## Read, cancel, and retrieve output
+
+- `GET /api/v1/jobs/:id` — returns job, ordered agent task states, activity timeline, metadata, output metadata, and a private download path when available.
+- `POST /api/v1/jobs/:id/cancel` — cancels queued jobs only.
+- `GET /api/v1/jobs/:id/download` — authenticated proxy to private R2 output; output expires after 24 hours and is not exposed as a public object URL.
+
+## Provider routing
+
+`POST /api/v1/providers/route`
 
 Example:
 
@@ -67,48 +79,38 @@ Example:
 {
   "platformId": "youtube",
   "operation": "inspect",
-  "accessMode": "official_api",
+  "accessMode": "public_page",
   "format": "metadata"
 }
 ```
 
-The router returns only providers whose capability row is explicitly marked `eligible` with verification evidence, whose provider status is `healthy`, and whose terms have a review timestamp. Failover candidates must match the exact same platform, operation, access mode, and format. No provider is called by this endpoint; it only selects a route. An empty result means no eligible provider exists.
+A provider is eligible only when the exact platform capability and provider capability rows are both marked eligible with verification timestamps, the provider is healthy, and provider terms have a review timestamp. Failover candidates must match the exact same capability tuple.
 
-## Hourly operations report
+## Admin capability attestation
 
-A Worker Cron Trigger is configured for the top of every hour. When D1 is bound, the scheduled handler stores an aggregate snapshot in `hourly_reports` and writes an audit event. It does not send email, WhatsApp, Telegram, or AI-generated commentary. Without D1, it safely no-ops.
+`POST /api/v1/admin/provider-capabilities`
 
-## Configuration
-
-1. Create a D1 database in the intended Cloudflare account.
-2. Set the real D1 database ID in `worker/wrangler.toml` under the `DB` binding.
-3. Apply migrations from the `worker` directory with Wrangler.
-4. Configure `ADMIN_API_TOKEN` as a Worker secret and `APP_ORIGIN` as the exact frontend origin.
-5. Keep public developer access disabled.
-
-Do not commit tokens or provider credentials. No provider adapter, queue consumer, media worker, extraction path, or D1 binding is active in this milestone.
-
-## Media engine connectivity
-
-`GET /api/v1/engine/health` is internal-only. It checks the server-configured `MEDIA_ENGINE_URL` over HTTPS and reports whether the isolated media engine advertises execution readiness. The endpoint never accepts a caller-supplied upstream URL. Configure `MEDIA_ENGINE_URL` as a Worker variable; keep `MEDIA_ENGINE_TOKEN` as a Worker secret for the future task bridge. This health route does not start a download and does not prove that any platform operation is permitted.
-
-## Capability-gated metadata inspection
-
-`POST /api/v1/media/engine/inspect` is internal-only and requires D1, `MEDIA_ENGINE_URL`, and `MEDIA_ENGINE_TOKEN`.
-
-Example request:
+Example:
 
 ```json
 {
-  "url": "https://public.example/video",
-  "publicMedia": true
+  "platformId": "youtube",
+  "operation": "inspect",
+  "accessMode": "public_page",
+  "format": "metadata",
+  "evidenceUrl": "https://official.example/policy",
+  "termsReviewed": true,
+  "capabilityVerified": true
 }
 ```
 
-The Worker validates HTTPS URL syntax and catalogued platform, then requires an exact verified provider capability for `inspect / public_page / metadata`, a healthy provider, and reviewed provider terms. Only the `uvids-isolated-engine` adapter is currently dispatched. If no eligible row exists, the request is denied. This endpoint fetches metadata only; it does not download media. Do not mark a capability eligible until platform/provider terms and the exact operation have been reviewed.
+The endpoint records one exact public-page capability and sets the engine provider to configured. The admin must have personally reviewed the linked terms and verified that exact operation/format. The API does not independently interpret legal terms or validate the evidence content. After registration, call the engine health route.
 
-## Admin capability registration
+## Engine health and metadata inspection
 
-`POST /api/v1/admin/provider-capabilities` is internal-only and requires D1. It accepts one exact platform/operation/format at a time, public-page access only, an HTTPS evidence URL, and explicit administrator attestations that platform/provider terms and the exact technical capability have been reviewed. It writes both platform and provider capability records as eligible and places the engine provider in `configured` state. This is a human attestation, not independent legal or technical verification. Do not attest unless the evidence has actually been reviewed.
+- `GET /api/v1/engine/health` — internal; calls the server-configured HTTPS engine endpoint. If it reports ready and the provider has a terms review timestamp, provider health is recorded.
+- `POST /api/v1/media/engine/inspect` — internal; requires D1, engine config, and an exact eligible inspect capability. Retrieves metadata only; no media download starts.
 
-`GET /api/v1/engine/health` checks the configured engine over HTTPS. If the engine reports ready and a reviewed provider record exists, it records provider health and marks the provider healthy; otherwise it records a degraded state. This endpoint is internal-only.
+## Policy boundary
+
+Only publicly accessible media and operations permitted by applicable terms are in scope. No DRM circumvention, login/session reuse, private-content extraction, paywall bypass, or access-control evasion. Rights confirmation is not legal verification. Public developer API remains disabled.
