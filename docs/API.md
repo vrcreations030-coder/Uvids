@@ -6,7 +6,7 @@ All routes except the health endpoint are internal/admin-only. Send the bearer t
 
 `GET /api/v1/health`
 
-Public and non-sensitive. Reports service identity and whether providers/agents are actually operational.
+Public and non-sensitive. Reports service identity, whether D1 is configured, and explicit flags for media execution and public developer API availability. A healthy Worker response does not mean media providers or agents are operational.
 
 ## Internal catalog
 
