@@ -11,6 +11,21 @@ Last updated: 2026-12-10 (guarded staged Worker + static Pages deployment prepar
 - Migration validation checks 18 required tables, 21 seeded platform IDs, key columns, and required indexes.
 - These checks validate repository code, not a live Cloudflare deployment.
 
+## Owner and named agent roster
+- Owner & Founder: Veer Singh.
+- BHOOPENDRA PATEL: Master Commander.
+- Payal Shrivas: Platform Intelligence.
+- Rishabh Shrivas: Media Extraction.
+- Kanishta Chaudhary: Secretary & Operations; hourly report ownership and escalation.
+- Ashish Awasthi: Security & QA (independent policy veto).
+- Gopal Shukla: Media Processing.
+- Sachin Patel: Transcript AI.
+- Ankita Mishra: Creator Intelligence.
+- Nitesh Kumar: Thumbnail & Visual AI.
+- Vicky Shrivas: API Routing.
+
+These are product role assignments, not proof that independent AI agents or human accounts are running. Current orchestration is deterministic and provider/AI integrations remain gated.
+
 ## Completed in source
 - [x] Five-minute outbox scheduler regression tests cover successful dispatch and queue-send failure accounting without losing pending jobs.
 - [x] Responsive warm-light Uvids workspace and PWA shell.
