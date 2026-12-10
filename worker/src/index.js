@@ -147,13 +147,20 @@ async function writeHourlyReport(env, scheduledTime) {
 }
 
 async function getMediaReadiness(env) {
-  let mediaProvidersConnected = 0;
+  let inspectProvidersConnected = 0;
+  let downloadProvidersConnected = 0;
   if (env.DB) {
+    const query = "SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND datetime(p.last_health_at) >= datetime('now', '-10 minutes') AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND c.access_mode = 'public_page' AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL AND c.operation = ?";
     try {
-      const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND datetime(p.last_health_at) >= datetime('now', '-10 minutes') AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
-      mediaProvidersConnected = Number(row && row.total) || 0;
+      const [inspectRow, downloadRow] = await Promise.all([
+        env.DB.prepare(query).bind("inspect").first(),
+        env.DB.prepare(query).bind("download").first()
+      ]);
+      inspectProvidersConnected = Number(inspectRow && inspectRow.total) || 0;
+      downloadProvidersConnected = Number(downloadRow && downloadRow.total) || 0;
     } catch {
-      mediaProvidersConnected = 0;
+      inspectProvidersConnected = 0;
+      downloadProvidersConnected = 0;
     }
   }
   const engineConfigured = Boolean(env.MEDIA_ENGINE_URL && env.MEDIA_ENGINE_TOKEN);
@@ -163,8 +170,11 @@ async function getMediaReadiness(env) {
     engineConfigured,
     queueConfigured,
     storageConfigured,
-    mediaProvidersConnected,
-    mediaExecutionEnabled: Boolean(env.DB && engineConfigured && queueConfigured && storageConfigured && mediaProvidersConnected > 0)
+    inspectProvidersConnected,
+    downloadProvidersConnected,
+    mediaProvidersConnected: inspectProvidersConnected + downloadProvidersConnected,
+    inspectionEnabled: Boolean(env.DB && engineConfigured && queueConfigured && inspectProvidersConnected > 0),
+    mediaExecutionEnabled: Boolean(env.DB && engineConfigured && queueConfigured && storageConfigured && downloadProvidersConnected > 0)
   };
 }
 
