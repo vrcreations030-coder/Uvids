@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPlan, evaluatePolicy } from "../src/orchestrator.js";
+import { reviewRequest } from "../src/security-guardian.js";
 
 test("rejects requests that do not explicitly declare public media", () => {
   const result = createPlan({ task: "download", publicMedia: false, description: "public clip" });
@@ -39,4 +40,23 @@ test("requires rights confirmation before processing or downloading media", () =
 test("allows processing only when rights are explicitly confirmed", () => {
   const result = evaluatePolicy({ task: "transcribe", publicMedia: true, rightsConfirmed: true });
   assert.equal(result.allowed, true);
+});
+
+test("Security Guardian independently vetoes restricted intent before orchestration", () => {
+  const guardianDecision = reviewRequest({
+    task: "download",
+    publicMedia: true,
+    description: "bypass DRM for this clip"
+  });
+  const masterPlan = createPlan({
+    task: "download",
+    publicMedia: true,
+    rightsConfirmed: true,
+    description: "bypass DRM for this clip"
+  });
+  assert.equal(guardianDecision.allowed, false);
+  assert.equal(guardianDecision.vetoBy, "security-guardian");
+  assert.equal(masterPlan.accepted, false);
+  assert.equal(masterPlan.policy.code, "policy_denied");
+  assert.deepEqual(masterPlan.tasks, []);
 });
