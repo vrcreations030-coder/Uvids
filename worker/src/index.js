@@ -460,11 +460,18 @@ export default {
       const parsed = await readJsonLimited(request, 8192);
       if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
       const body = parsed.value;
-      if (!body || typeof body.task !== "string" || typeof body.publicMedia !== "boolean") {
-        return json({ error: "invalid_job_request", message: "task and publicMedia are required." }, 400, headers);
+      if (!body || typeof body.task !== "string" || typeof body.publicMedia !== "boolean" || typeof body.url !== "string" || body.url.length > 4096) {
+        return json({ error: "invalid_job_request", message: "task, publicMedia, and a public URL are required." }, 400, headers);
       }
       if (typeof body.description === "string" && body.description.length > 2000) return json({ error: "description_too_long" }, 400, headers);
-      const plan = createPlan(body);
+      let target;
+      try { target = new URL(body.url); } catch { return json({ error: "invalid_url" }, 400, headers); }
+      if (target.protocol !== "https:" || target.username || target.password || isPrivateHost(target.hostname)) return json({ error: "url_rejected" }, 400, headers);
+      const platform = platformFor(target.hostname);
+      if (!platform) return json({ error: "platform_not_catalogued" }, 422, headers);
+      const format = body.format || "Original quality";
+      if (body.task === "download" && !["Original quality", "1080p", "720p", "Audio · MP3"].includes(format)) return json({ error: "unsupported_format" }, 400, headers);
+      const plan = createPlan({ ...body, format });
       if (!plan.accepted) { await logSecurityDecision(env, body.task, plan.policy.code); return json({ accepted: false, plan }, 422, headers); }
 
       const rawKey = request.headers.get("Idempotency-Key") || "";
@@ -478,14 +485,16 @@ export default {
 
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
-      const requestJson = JSON.stringify({ task: body.task, publicMedia: body.publicMedia, description: body.description || "" });
+      const requestJson = JSON.stringify({ task: body.task, publicMedia: body.publicMedia, rightsConfirmed: body.rightsConfirmed === true, url: body.url, format, description: body.description || "" });
       const statements = [
         env.DB.prepare("INSERT INTO media_jobs (id, task_type, state, request_json, policy_code, idempotency_key, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?)")
           .bind(id, body.task, requestJson, plan.policy.code, idempotencyKey, now, now),
         ...plan.tasks.map(task => env.DB.prepare("INSERT INTO agent_tasks (id, job_id, agent_id, sequence_no, state, created_at, updated_at) VALUES (?, ?, ?, ?, 'planned', ?, ?)")
           .bind(crypto.randomUUID(), id, task.agentId, task.sequence, now, now)),
         env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, 'job.created', ?, ?, ?)")
-          .bind(crypto.randomUUID(), id, JSON.stringify({ task: body.task, policy: plan.policy.code }), now)
+          .bind(crypto.randomUUID(), id, JSON.stringify({ task: body.task, platform: platform.id, policy: plan.policy.code }), now),
+        env.DB.prepare("INSERT INTO job_dispatch_outbox (id, job_id, state, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)")
+          .bind(crypto.randomUUID(), id, now, now)
       ];
       try {
         await env.DB.batch(statements);
@@ -497,7 +506,19 @@ export default {
         }
         return json({ error: "job_persistence_failed", message: "The job could not be saved. No execution was started." }, 500, headers);
       }
-      return json({ accepted: true, executionStarted: false, job: { id, taskType: body.task, state: "queued", createdAt: now }, tasks: plan.tasks }, 201, headers);
+      let dispatchState = "pending";
+      if (env.MEDIA_JOBS_QUEUE) {
+        try {
+          await env.MEDIA_JOBS_QUEUE.send({ jobId: id });
+          await env.DB.prepare("UPDATE job_dispatch_outbox SET state = 'sent', attempt_count = attempt_count + 1, updated_at = ? WHERE job_id = ?")
+            .bind(new Date().toISOString(), id).run();
+          dispatchState = "sent";
+        } catch {
+          await env.DB.prepare("UPDATE job_dispatch_outbox SET attempt_count = attempt_count + 1, last_error_code = 'queue_send_failed', updated_at = ? WHERE job_id = ?")
+            .bind(new Date().toISOString(), id).run();
+        }
+      }
+      return json({ accepted: true, executionStarted: dispatchState === "sent", dispatchState, job: { id, taskType: body.task, platform: platform.id, state: "queued", createdAt: now }, tasks: plan.tasks }, 201, headers);
     }
 
 
