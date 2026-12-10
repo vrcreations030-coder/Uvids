@@ -231,3 +231,13 @@ test("platform catalog reports recognized platforms without claiming connected a
   assert.equal(body.connectedAdapters, 0);
   assert.ok(body.platforms.every(platform => platform.status === "adapter-not-connected"));
 });
+
+test("engine health endpoint is internal and reports unconfigured state honestly", async () => {
+  const denied = await worker.fetch(new Request("https://api.example/api/v1/engine/health"), env);
+  assert.equal(denied.status, 401);
+  const response = await worker.fetch(new Request("https://api.example/api/v1/engine/health", { headers: auth }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.configured, false);
+  assert.equal(body.connected, false);
+});
