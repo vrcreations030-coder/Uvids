@@ -1,101 +1,101 @@
 # Uvids PRO deployment checklist
 
-This guide separates the static studio from the API. No deployment is implied by the presence of these files.
+This guide separates the static studio, internal Worker API, Cloudflare data services, and isolated media engine. Committed source is not a deployed service. Do not announce production readiness until the end-to-end gates below pass.
 
 ## 1. Static studio
 
-The frontend is dependency-free static HTML, CSS, and JavaScript. Publish the repository root as the static site directory with no framework build command. Confirm that the deployed site serves:
+Publish the repository root as a static site with no framework build command. Confirm these paths resolve over HTTPS:
 
 - `/` and `/index.html`
 - `/manifest.webmanifest`
 - `/favicon.svg`
 - `/sw.js`
-- `/admin.html` (static admin UI shell; its API actions require the internal bearer token. Protect the page path itself with Cloudflare Access or equivalent).
+- `/admin.html`
 
-Use HTTPS so browser service-worker and install features are available. Configure a Cloudflare Access self-hosted application for `/admin.html` (and any future private admin routes) before public deployment; the page is only a static shell, while the Worker independently enforces its bearer token.
+The admin page is a static UI shell, not an access-control boundary. Protect `/admin.html` with a Cloudflare Access self-hosted application (or equivalent) before public deployment. The Worker independently protects admin API routes with its bearer token. The page includes `noindex,nofollow`, which is not a substitute for Access.
 
-## 2. Create D1
+## 2. Create Cloudflare resources
 
-Create a D1 database in the intended Cloudflare account. Record its real database ID. Add the `DB` binding to `worker/wrangler.toml` and set `migrations_dir = "migrations"`. Do not copy a placeholder ID into production.
+In the intended Cloudflare account, create:
 
-From the `worker` directory, apply the migrations to the remote database:
+1. D1 database named `uvids-pro`.
+2. Private R2 bucket named `uvids-private-media`.
+3. Queue named `uvids-media-jobs`.
+4. Dead-letter Queue named `uvids-media-dlq`.
+
+Record the real D1 database ID. Configure the `DB`, `MEDIA_BUCKET`, and `MEDIA_JOBS_QUEUE` bindings in `worker/wrangler.toml`; configure both Queue producer and consumer bindings and the dead-letter queue. Keep the resource names consistent with the actual Cloudflare account.
+
+From the `worker` directory, apply every migration to the remote D1 database:
 
 ```sh
 npx wrangler d1 migrations apply uvids-pro --remote
 ```
 
-The database name must match the name created in Cloudflare.
+Do not deploy with placeholder database IDs or uncreated resource bindings.
 
-## 3. Configure Worker secrets and origin
+## 3. Worker secrets and deployment
 
-Set both `ADMIN_API_TOKEN` and `MEDIA_ENGINE_TOKEN` as Worker secrets, not plain-text committed variables:
+Set secrets using Cloudflare's secret store, never in Git or frontend variables:
 
 ```sh
 npx wrangler secret put ADMIN_API_TOKEN
 npx wrangler secret put MEDIA_ENGINE_TOKEN
 ```
 
-Set `APP_ORIGIN` to the exact HTTPS origin of the static frontend in Worker variables. Set `MEDIA_ENGINE_URL` to the protected HTTPS ingress for the separate media engine. Do not include a path or trailing slash in `APP_ORIGIN`. Deploy the Worker:
+Set `APP_ORIGIN` to the exact HTTPS origin of the static studio and `MEDIA_ENGINE_URL` to the protected HTTPS origin of the isolated engine. `APP_ORIGIN` must not include a path or trailing slash.
+
+After bindings, variables, and secrets are configured:
 
 ```sh
 npx wrangler deploy
 ```
 
-## 4. Connect frontend health status
+The Worker health route reports configuration and eligible-provider counts. It does not prove the engine is reachable; use the authenticated `GET /api/v1/engine/health` route from the admin console.
 
-After the Worker has a real HTTPS URL, set the `data-api-base` attribute on the root `<html>` element in `index.html` to that public API origin. This URL is not a secret. Never put the admin bearer token in frontend HTML, JavaScript, local storage, or a public build variable.
+## 4. Connect the studio and protect admin
 
-The visible workspace health indicator checks only `GET /api/v1/health`. Open `/admin.html` to connect with the Worker URL and internal token, manage jobs, attest individually reviewed capabilities, and run the engine health check. The admin token is held in page memory and cleared when the page exits.
+After deployment, set the root `<html data-api-base="https://YOUR-WORKER-ORIGIN">` attribute in `index.html` to the public Worker origin. This API origin is not a secret.
 
-## 5. Required pre-production work
+In Cloudflare Access, create a self-hosted application for the static site's `/admin.html` path and allow only the intended administrator identity/group. Do not assume that a hidden link, noindex tag, or the Worker token protects the static HTML page itself.
 
-Do not announce production readiness until all items are completed and tested:
+Open `/admin.html`, enter the Worker HTTPS origin and internal `ADMIN_API_TOKEN`, then connect. The token is held in page memory only; never place it in the public workspace, HTML, local storage, or a public build variable.
 
-- D1 remote migrations applied and verified.
-- Worker secret and exact CORS origin configured.
-- Internal API authentication and rate limiting reviewed.
-- DNS resolution and redirect-safe SSRF controls added before any server-side URL fetch.
-- Provider-specific terms and capability evidence reviewed and populated.
-- A real, permitted provider adapter configured and integration-tested.
-- Queue consumer and dedicated media-processing compute deployed if media conversion is required.
-- R2 lifecycle/retention and deletion behavior verified if files are stored.
-- Monitoring, abuse handling, privacy notice, retention policy, and incident process reviewed.
-- Public developer API remains disabled until explicit approval.
+## 5. Isolated media engine
 
-## Current implementation boundary
+The `engine/` directory contains a Dockerized yt-dlp/FFmpeg service. It is separate from Cloudflare Workers and must be hosted on dedicated Linux compute. Read [engine/README.md](../engine/README.md) and review [the security model](SECURITY.md) before enabling it.
 
-The repository includes source for the static PWA, internal Worker API, D1 migrations, durable job lifecycle, Queue dispatch/consumer, private R2 output delivery/expiry cleanup, provider eligibility gates, deterministic agent-stage activity, hourly reports, admin console, and isolated Docker media engine.
+- Set a strong `UVIDS_ENGINE_TOKEN`.
+- Set `UVIDS_ALLOWED_DOMAINS` to narrowly reviewed hostnames only.
+- Keep the container host port bound to loopback (`127.0.0.1:8788`).
+- Put a protected HTTPS ingress or Cloudflare Tunnel in front of it.
+- Enforce outbound firewall rules that deny private, loopback, link-local, reserved, and metadata ranges, and permit only reviewed platform/CDN destinations.
+- Do not treat input hostname DNS validation as a complete SSRF defense: yt-dlp can follow redirects, manifests, and CDN hosts, and DNS can change between validation and connection.
 
-None of those Cloudflare resources or the engine are deployed by the presence of source files. No platform capability is pre-approved. Only metadata inspection and download have an engine execution path; transcript, creator-pack, and visual AI are not connected. No live end-to-end media download has been verified.
+A public URL is not proof of ownership. Download requires explicit rights confirmation and an individually reviewed platform/provider capability. Never bypass DRM, login walls, private content, paywalls, or access controls.
 
-## 5. Required pre-production work
+## 6. Required pre-production verification
 
-Do not announce production readiness until all items are completed and tested:
+Before enabling real users or media execution, verify all of the following:
 
-- D1 remote migrations applied and verified.
-- R2 bucket and Queue producer/consumer plus dead-letter queue created and bound.
-- Worker secrets and exact CORS origin configured.
-- Dedicated engine hosted behind protected HTTPS ingress; host port remains loopback-only.
-- Host/network egress firewall blocks private, loopback, link-local, reserved, and metadata ranges and permits only reviewed platform/CDN destinations.
-- Provider-specific terms and capability evidence reviewed and registered one exact platform/operation/format at a time.
-- Controlled end-to-end tests for inspect, authorized download, private output retrieval, expiry cleanup, and failure handling.
-- Authentication/session/RBAC, rate limiting, quotas, privacy notice, retention policy, monitoring, and incident process reviewed.
-- Public developer API remains disabled until explicit approval.
+- D1 migrations are applied remotely and the expected tables exist.
+- R2, Queue producer/consumer, and dead-letter queue bindings are live.
+- Worker secrets and exact-origin CORS are configured.
+- Cloudflare Access protects the static admin path.
+- The isolated engine is reachable only through protected HTTPS ingress and has strict egress filtering.
+- Each exact platform/operation/access-mode/format capability has current terms and technical evidence reviewed by an administrator.
+- The engine health check succeeds and provider health is recorded.
+- Controlled tests pass for metadata inspection, authorized download, private R2 retrieval, 24-hour expiry cleanup, cancellation, retry, and failure paths.
+- Authentication/session/RBAC, rate limits, quotas, privacy notice, retention policy, monitoring, abuse handling, and incident process have been reviewed.
 
-## 6. Dedicated media compute (optional, not enabled)
+No platform is pre-approved by the platform catalog. Capability registration is a human attestation, not an automated legal review. Public anonymous jobs and the public developer API remain disabled until explicitly approved.
 
-A real downloader/converter needs a Linux compute environment for the approved extraction adapter and FFmpeg. Cloudflare Workers alone are not that environment.
+## 7. Cost and compute decision
 
-Cloudflare Containers are available only on the Workers Paid plan. Cloudflare documents a minimum $5 USD/month Workers Paid subscription, with container CPU, memory, disk, and network egress usage billed according to the current pricing schedule. The first container deployment also builds and pushes a Docker image; Cloudflare's getting-started guide requires Docker to be available to the deploy environment.
+Cloudflare Workers alone are not a suitable environment for long-running yt-dlp/FFmpeg media processing. A dedicated Linux host or supported container service is required. Cloudflare Containers are a paid capability; check the current Cloudflare pricing and account requirements before enabling it. Do not incur paid usage without the account owner's explicit approval.
 
 Official references:
-- [Cloudflare Containers availability and overview](https://developers.cloudflare.com/containers/)
+- [Cloudflare Containers overview](https://developers.cloudflare.com/containers/)
 - [Cloudflare Workers and Containers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 - [Cloudflare Containers deployment prerequisites](https://developers.cloudflare.com/containers/get-started/)
 
-Do not enable this route or incur paid usage without the account owner's explicit approval. If the project must remain at zero hosting cost, keep media execution disabled; a free sleeping container host is not a reliable substitute for production media processing.
-
-
-## 7. Optional isolated media engine
-
-The `engine/` directory contains a Dockerized yt-dlp/FFmpeg service and validation tests. It is not deployed or connected to the Worker. Read [engine/README.md](../engine/README.md) first. The Compose file binds the host port to `127.0.0.1:8788`; put a protected HTTPS ingress or Cloudflare Tunnel in front of it. Set `UVIDS_ENGINE_TOKEN` and a narrowly reviewed `UVIDS_ALLOWED_DOMAINS`. Strict outbound egress firewall rules are mandatory because extractors may follow CDN/manifest hosts and DNS can change. No engine deployment or provider terms approval is implied by the committed code.
+If the project must remain at zero hosting cost, keep media execution disabled until a reliable compute option is available. A free sleeping container host is not a production-grade substitute.
