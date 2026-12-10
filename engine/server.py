@@ -45,6 +45,8 @@ def validate_public_url(raw: object) -> tuple[str | None, str | None]:
         host = (parsed.hostname or "").lower().rstrip(".")
         if parsed.scheme != "https" or not host or parsed.username or parsed.password:
             return None, "https_url_without_credentials_required"
+        if parsed.port not in (None, 443):
+            return None, "non_standard_port_rejected"
         if not ALLOWED_DOMAINS or not any(host == domain or host.endswith("." + domain) for domain in ALLOWED_DOMAINS):
             return None, "domain_not_enabled_by_admin"
         if host in {"localhost", "metadata.google.internal"} or host.endswith((".localhost", ".local")):
