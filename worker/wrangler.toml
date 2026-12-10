@@ -13,4 +13,19 @@ compatibility_date = "2026-12-10"
 # migrations_dir = "migrations"
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/5 * * * *", "0 * * * *"]
+
+# Create these resources in the same Cloudflare account before uncommenting.
+# [[r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "uvids-private-media"
+#
+# [[queues.producers]]
+# binding = "MEDIA_JOBS_QUEUE"
+# queue = "uvids-media-jobs"
+#
+# [[queues.consumers]]
+# queue = "uvids-media-jobs"
+# max_batch_size = 5
+# max_retries = 3
+# dead_letter_queue = "uvids-media-dlq"
