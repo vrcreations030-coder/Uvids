@@ -1,5 +1,6 @@
 import { createPlan } from "./orchestrator.js";
 import { selectEligibleProviders } from "./provider-router.js";
+import { inspectMediaOutput, createBoundedMediaStream } from "./output-guard.js";
 
 const AGENTS = [
   ["master-commander", "Master Commander", "Plans and coordinates bounded tasks."],
@@ -350,30 +351,13 @@ async function processMediaJob(jobId, env) {
       const fileNameHeader = upstream.headers.get("Content-Disposition") || "";
       const fileNameMatch = fileNameHeader.match(/filename="([^"]{1,180})"/i);
       const fileName = (fileNameMatch ? fileNameMatch[1] : "uvids-media.bin").replace(/[^A-Za-z0-9._-]/g, "_");
-      const rawContentType = upstream.headers.get("Content-Type") || "application/octet-stream";
-      const contentType = rawContentType.split(";")[0].trim().toLowerCase();
-      if (!(contentType.startsWith("video/") || contentType.startsWith("audio/") || contentType === "application/octet-stream")) {
-        throw new Error("engine_output_type_rejected");
-      }
-      const declaredLength = Number(upstream.headers.get("Content-Length"));
       const configuredMax = Number(env.MAX_MEDIA_OUTPUT_BYTES || 1024 * 1024 * 1024);
       const maxOutputBytes = Number.isSafeInteger(configuredMax) && configuredMax > 0 ? configuredMax : 1024 * 1024 * 1024;
-      if (!Number.isSafeInteger(declaredLength) || declaredLength <= 0 || declaredLength > maxOutputBytes) {
-        throw new Error("engine_output_size_rejected");
-      }
-      let streamedBytes = 0;
-      const boundedBody = upstream.body.pipeThrough(new TransformStream({
-        transform(chunk, controller) {
-          streamedBytes += chunk.byteLength;
-          if (streamedBytes > maxOutputBytes || streamedBytes > declaredLength) {
-            throw new Error("engine_output_size_rejected");
-          }
-          controller.enqueue(chunk);
-        },
-        flush() {
-          if (streamedBytes !== declaredLength) throw new Error("engine_output_length_mismatch");
-        }
-      }));
+      const outputInfo = inspectMediaOutput(upstream.headers, maxOutputBytes);
+      if (!outputInfo.ok) throw new Error(outputInfo.error);
+      const contentType = outputInfo.contentType;
+      const declaredLength = outputInfo.contentLength;
+      const boundedBody = createBoundedMediaStream(upstream.body, declaredLength, maxOutputBytes);
       await env.MEDIA_BUCKET.put(objectKey, boundedBody, {
         httpMetadata: { contentType },
         customMetadata: { jobId }
