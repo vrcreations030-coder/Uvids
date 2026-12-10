@@ -76,7 +76,7 @@ test("operations summary reports configured media readiness consistently", async
         async all() { return { results: [] }; },
         async first() {
           if (sql.includes("COUNT(DISTINCT p.id)")) {
-            assert.ok(sql.includes("p.last_health_at >= datetime('now', '-10 minutes')"));
+            assert.ok(sql.includes("datetime(p.last_health_at) >= datetime('now', '-10 minutes')"));
             return { total: 1 };
           }
           return null;
