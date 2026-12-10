@@ -5,8 +5,8 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48550943898` — successful.
-- Automated validation: 56/56 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template validated; workspace/admin frontend scripts passed syntax checks; 16/16 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
+- Latest verified CI run: `48552835403` — successful.
+- Automated validation: 58/58 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template validated; workspace/admin frontend scripts passed syntax checks; 18/18 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
@@ -22,6 +22,8 @@ Last updated: 2026-12-10
 - [x] Real task-stage status/activity persistence for the current inspect/download pipeline.
 - [x] Isolated Docker engine using yt-dlp and FFmpeg; fixed output presets, input allowlist, DNS public-address check, standard HTTPS port enforcement, no cookies/netrc, rights confirmation, output/time limits.
 - [x] Fixed metadata inspection validation so inspection no longer requires a download preset or download-rights attestation; added regression coverage.
+- [x] Worker accepts only a clean HTTPS engine origin on the standard port (no embedded credentials, custom path, query, or fragment) across health, job, and direct-inspection routes.
+- [x] Engine bounds provider metadata response size and sanitizes title, extractor, duration, and format fields before returning inspection results.
 - [x] Private R2 output metadata and authenticated download proxy with 24-hour expiry/cleanup path.
 - [x] Admin capability attestation endpoint and engine health recording.
 - [x] Admin hourly operations-report viewer and streaming file-save path where browser support exists.
@@ -57,6 +59,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48550943898` successful.
-- Last verified automated counts: 56 Worker tests, 16 engine tests (including scheduled outbox dispatch, bounded output stream, and authenticated HTTP endpoint checks), Wrangler template validation, Compose validation, and successful Docker image build.
+- Latest code validation: CI run `48552835403` successful.
+- Last verified automated counts: 58 Worker tests, 18 engine tests (including scheduled outbox dispatch, bounded output stream, and authenticated HTTP endpoint checks), Wrangler template validation, Compose validation, and successful Docker image build.
 - Next coding focus: complete infrastructure-dependent end-to-end tests once D1, Queue, R2, and the isolated engine are provisioned; add actual eligible provider only after its terms and technical behavior are reviewed.
