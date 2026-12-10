@@ -11,6 +11,9 @@ test("health endpoint is public and reports no active extraction", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.status, "ok");
   assert.equal(body.mediaProvidersConnected, 0);
+  assert.equal(body.databaseConfigured, false);
+  assert.equal(body.mediaExecutionEnabled, false);
+  assert.equal(body.publicDeveloperApiEnabled, false);
 });
 
 test("internal agent catalog rejects missing credentials", async () => {
