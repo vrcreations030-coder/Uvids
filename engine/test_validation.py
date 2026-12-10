@@ -38,5 +38,17 @@ class ValidationTests(unittest.TestCase):
         _, error = engine.validate_request({"url": "https://media.example.com/video", "rightsConfirmed": True, "format": "arbitrary"}, "download")
         self.assertEqual(error, "unsupported_format")
 
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_accepts_frontend_output_presets(self, _):
+        for output in ("Original quality", "1080p", "720p", "Audio · MP3"):
+            request, error = engine.validate_request({
+                "url": "https://media.example.com/video",
+                "rightsConfirmed": True,
+                "format": output
+            }, "download")
+            self.assertIsNone(error, output)
+            self.assertEqual(request["format"], output)
+
+
 if __name__ == "__main__":
     unittest.main()
