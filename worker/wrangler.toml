@@ -11,3 +11,6 @@ compatibility_date = "2026-12-10"
 # database_name = "uvids-pro"
 # database_id = "YOUR_REAL_D1_DATABASE_ID"
 # migrations_dir = "migrations"
+
+[triggers]
+crons = ["0 * * * *"]
