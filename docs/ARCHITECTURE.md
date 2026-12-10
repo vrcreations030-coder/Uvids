@@ -101,3 +101,13 @@ Implemented in the repository: static responsive frontend; Worker health, agent/
 Important limitations: `publicMedia: true` is only a request declaration, not proof of rights or platform permission. A provider adapter must independently establish eligibility before any extraction. The current URL check does not resolve DNS, follow redirects, or make outbound requests, so it is not a complete SSRF defense. D1 is not bound until a real database is created and its ID is configured. Job records are persisted as queued/planned only; no agent executor, queue consumer, media provider, FFmpeg worker, storage integration, public developer access, or production deployment is active. Tests have been added; CI results must be checked before calling them passed.
 
 This document describes both the target architecture and the explicitly limited repository implementation; it is not evidence that unimplemented services are deployed.
+
+
+## Verified implementation notes
+
+- The platform registry currently recognizes 21 domain families. Every catalogued platform remains `adapter-not-connected` until an approved adapter is implemented and verified.
+- The Security Guardian is a separate deterministic policy module called before planning. It is not an LLM agent and cannot be overridden by the orchestrator.
+- Provider routing reads provider-specific capability evidence and returns eligible choices only; it does not invoke the selected adapter.
+- The hourly Secretary handler stores aggregate operational reports in D1 when configured; the latest report has an internal read endpoint.
+- The Worker reads JSON request bodies with streaming byte limits, and CORS permits only the exact configured frontend origin.
+- Automated CI currently covers policy, API, job, provider-routing, scheduling, migration, and frontend/PWA checks.
