@@ -5,8 +5,8 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48539986544` — successful.
-- Automated validation: 42/42 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 10/10 isolated engine tests passed.
+- Latest verified CI run: `48540444637` — successful.
+- Automated validation: 42/42 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 13/13 isolated engine tests passed.
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
@@ -48,6 +48,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48539986544` successful.
-- Last verified automated counts: 42 Worker tests, 10 engine validation tests.
+- Latest code validation: CI run `48540444637` successful.
+- Last verified automated counts: 42 Worker tests, 13 engine tests (including authenticated HTTP endpoint checks).
 - Next coding focus: improve per-stage retries/circuit breaker and complete user-session/RBAC design only after infrastructure is available.
