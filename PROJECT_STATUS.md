@@ -1,11 +1,11 @@
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-10 (manual deployment workflow added)
+Last updated: 2026-12-10 (guarded Worker and static Pages deployment workflows added)
 
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI runs: `48555997418` and `48556009035` — both successful after private-network engine URL hardening.
+- Latest verified CI runs before the Pages workflow addition: `48555997418` and `48556009035` — both successful after private-network engine URL hardening.
 - Automated validation: 58/58 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template and production deployment preflight self-test passed; workspace/admin frontend scripts passed syntax checks; 18/18 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
 - Deployment preflight now rejects zero UUIDs for D1, missing Queue/DLQ bindings, incomplete retry policy, non-standard HTTPS origins, trailing slash on APP_ORIGIN, and secrets accidentally placed in vars.
 - Migration validation checks 18 required tables, 21 seeded platform IDs, key columns, and required indexes.
@@ -39,6 +39,7 @@ Last updated: 2026-12-10 (manual deployment workflow added)
 - [x] Hourly deterministic operations report and CI workflow.
 - [x] Security, API, admin, and deployment documentation.
 - [x] Added a manually triggered production Worker deployment workflow: requires the explicit `DEPLOY` confirmation, production environment, config preflight, remote D1 migrations, then Worker deploy; never runs on push.
+- [x] Added a separate manually triggered Cloudflare Pages workflow; stages only the static runtime files and excludes Worker/engine/docs; requires a configured existing Pages project name and explicit `DEPLOY` confirmation.
 
 ## Not deployed / not yet production-ready
 
@@ -53,7 +54,7 @@ Last updated: 2026-12-10 (manual deployment workflow added)
 
 ## Next steps
 
-- [ ] Configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and optional required reviewers.
+- [ ] Configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), Pages project variable (`CLOUDFLARE_PAGES_PROJECT_NAME`), and optional required reviewers.
 1. Create Cloudflare D1 database, R2 bucket, Queue, and dead-letter queue; use the exact resource IDs/names in `worker/wrangler.toml`.
 2. Apply migrations and set `ADMIN_API_TOKEN`, `MEDIA_ENGINE_TOKEN`, `APP_ORIGIN`, and `MEDIA_ENGINE_URL`.
 3. Host the Docker engine on dedicated compute behind protected HTTPS ingress/Cloudflare Tunnel, with strict outbound egress filtering.
