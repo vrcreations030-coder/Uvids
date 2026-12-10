@@ -80,7 +80,8 @@ function parseEngineBaseUrl(value) {
   try {
     const parsed = new URL(value);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
-        parsed.port !== "" || parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
+        parsed.port !== "" || parsed.pathname !== "/" || parsed.search || parsed.hash ||
+        isPrivateHost(parsed.hostname)) return null;
     return parsed;
   } catch {
     return null;
