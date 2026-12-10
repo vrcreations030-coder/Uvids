@@ -19,7 +19,8 @@ class ReportDB {
 test("hourly Secretary scheduler persists an operations snapshot", async () => {
   const DB = new ReportDB();
   const scheduledTime = Date.UTC(2026, 11, 10, 12, 34, 56);
-  const result = await worker.scheduled({ scheduledTime }, { DB }, { waitUntil: promise => promise });
+  const results = await worker.scheduled({ cron: "0 * * * *", scheduledTime }, { DB }, { waitUntil: promise => promise });
+  const result = results[1].value;
   assert.equal(result.stored, true);
   assert.equal(result.periodStart, "2026-12-10T12:00:00.000Z");
   assert.equal(result.periodEnd, "2026-12-10T13:00:00.000Z");
@@ -27,7 +28,8 @@ test("hourly Secretary scheduler persists an operations snapshot", async () => {
 });
 
 test("hourly scheduler safely no-ops without D1", async () => {
-  const result = await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 10, 12) }, {}, { waitUntil: promise => promise });
+  const results = await worker.scheduled({ cron: "0 * * * *", scheduledTime: Date.UTC(2026, 11, 10, 12) }, {}, { waitUntil: promise => promise });
+  const result = results[1].value;
   assert.equal(result.stored, false);
   assert.equal(result.reason, "database_not_configured");
 });
