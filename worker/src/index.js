@@ -360,7 +360,26 @@ export default {
     const headers = { ...cors, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 
     if (path === "/api/v1/health" && request.method === "GET") {
-      return json({ status: "ok", service: "uvids-pro-api", version: "v1", databaseConfigured: Boolean(env.DB), mediaProvidersConnected: 0, agentsOperational: 0, mediaExecutionEnabled: false, publicDeveloperApiEnabled: false }, 200, headers);
+      let mediaProvidersConnected = 0;
+      if (env.DB) {
+        try {
+          const providers = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
+          mediaProvidersConnected = Number(providers && providers.total) || 0;
+        } catch {
+          mediaProvidersConnected = 0;
+        }
+      }
+      const engineConfigured = Boolean(env.MEDIA_ENGINE_URL && env.MEDIA_ENGINE_TOKEN);
+      const queueConfigured = Boolean(env.MEDIA_JOBS_QUEUE);
+      const storageConfigured = Boolean(env.MEDIA_BUCKET);
+      const mediaExecutionEnabled = Boolean(env.DB && engineConfigured && queueConfigured && storageConfigured && mediaProvidersConnected > 0);
+      return json({
+        status: "ok", service: "uvids-pro-api", version: "v1",
+        databaseConfigured: Boolean(env.DB), engineConfigured, queueConfigured, storageConfigured,
+        mediaProvidersConnected, agentsOperational: 0, mediaExecutionEnabled,
+        healthMode: "configuration-and-eligible-provider-check; engine reachability is checked by the internal engine health endpoint",
+        publicDeveloperApiEnabled: false
+      }, 200, headers);
     }
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
