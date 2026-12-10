@@ -35,4 +35,4 @@ db.execute(
 if db.execute("PRAGMA foreign_key_check").fetchall():
     raise SystemExit("Foreign-key check failed")
 
-print(f"Migration check passed: {len(required)} required tables; {platform_count} catalogued platforms.")
+print(f"Migration check passed: {len(required)} required tables; {platform_count} seeded platforms.")
