@@ -2,7 +2,7 @@
 
 ## Current release truth
 
-The repository contains a static workspace, internal Worker API, D1 migrations, a queue consumer, an isolated yt-dlp/FFmpeg engine, and a private admin console. GitHub Actions validates source syntax, 38 Worker tests, SQLite migrations, frontend scripts, and seven engine validation tests.
+The repository contains a static workspace, internal Worker API, D1 migrations, a queue consumer, an isolated yt-dlp/FFmpeg engine, and a private admin console. GitHub Actions validates source syntax, 54 Worker tests, SQLite migrations, frontend scripts, 16 isolated-engine tests, and the Docker Compose configuration. The isolated engine image is also built in CI.
 
 **It is not yet a live downloader.** Cloudflare resources, secrets, engine hosting, platform-specific capability reviews, and deployment are still account-owner steps. No media provider is automatically marked eligible by the seed migration.
 
@@ -49,7 +49,7 @@ The API allows browser CORS only for the exact `APP_ORIGIN`. The internal API re
 
 Read [engine/README.md](../engine/README.md). Run the Docker service on dedicated compute, not inside a Cloudflare Worker. Keep its origin private behind a protected HTTPS ingress or Cloudflare Tunnel. The Worker uses `MEDIA_ENGINE_TOKEN` to authenticate to it.
 
-Set `UVIDS_ENGINE_TOKEN` on the engine to the same secret value. Set `UVIDS_ALLOWED_DOMAINS` narrowly; an empty value disables all media URLs. Do not add broad wildcards. Apply host/network egress filtering as described in the engine README because URL validation alone cannot constrain every redirect, manifest, or CDN request made by yt-dlp.
+Copy `engine/.env.example` to `engine/.env`, set `UVIDS_ENGINE_TOKEN` to the same secret value as the Worker `MEDIA_ENGINE_TOKEN`, and set `UVIDS_ALLOWED_DOMAINS` narrowly only after each domain and operation has been reviewed; an empty value intentionally disables all media URLs. The local Compose service binds only to `127.0.0.1:8788`, runs with a read-only root filesystem, dropped capabilities, no-new-privileges, and resource limits. It is a local/container startup path, not a substitute for protected production ingress or host egress firewall. Do not add broad wildcards. Apply host/network egress filtering as described in the engine README because URL validation alone cannot constrain every redirect, manifest, or CDN request made by yt-dlp.
 
 ## 4. Deploy the Worker
 
