@@ -38,6 +38,25 @@ class ValidationTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(request, {"url": "https://media.example.com/video", "format": "metadata"})
 
+    def test_inspection_metadata_is_sanitized_and_bounded(self):
+        payload = engine.sanitize_inspection_info({
+            "title": "T" * 900,
+            "extractor_key": "E" * 200,
+            "duration": float("inf"),
+            "formats": [{"format_id": "F" * 120, "ext": "mp4" * 20, "height": 1080, "filesize": 1000}] * 120
+        })
+        self.assertEqual(len(payload["title"]), 500)
+        self.assertEqual(len(payload["extractor"]), 120)
+        self.assertIsNone(payload["durationSeconds"])
+        self.assertEqual(len(payload["formats"]), 100)
+        self.assertEqual(len(payload["formats"][0]["formatId"]), 80)
+        self.assertEqual(len(payload["formats"][0]["ext"]), 12)
+        self.assertEqual(payload["formats"][0]["height"], 1080)
+
+    def test_inspection_metadata_rejects_non_object(self):
+        with self.assertRaises(ValueError):
+            engine.sanitize_inspection_info(["not", "an", "object"])
+
     @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
     def test_rejects_unknown_operation(self, _):
         _, error = engine.validate_request({"url": "https://media.example.com/video"}, "transcribe")
