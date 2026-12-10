@@ -21,7 +21,7 @@ class FakeD1 {
         if (sql.includes("FROM media_jobs WHERE id = ?")) {
           const job = db.jobs.get(this.args[0]);
           if (!job) return null;
-          if (sql.includes("task_type, state, policy_code")) return job;
+          if (sql.includes("request_json") || sql.includes("policy_code")) return job;
           return { id: job.id, state: job.state };
         }
         return null;
@@ -33,6 +33,13 @@ class FakeD1 {
         return { results: [] };
       },
       async run() {
+        if (sql.startsWith("UPDATE media_jobs SET state = 'running'")) {
+          const job = db.jobs.get(this.args[1]);
+          if (!job || job.state !== "queued") return { meta: { changes: 0 } };
+          job.state = "running";
+          job.updated_at = this.args[0];
+          return { meta: { changes: 1 } };
+        }
         if (sql.startsWith("UPDATE media_jobs SET state = 'cancelled'")) {
           const job = db.jobs.get(this.args[1]);
           if (!job || job.state !== "queued") return { meta: { changes: 0 } };
@@ -50,9 +57,12 @@ class FakeD1 {
       const sql = statement.sql;
       const a = statement.args;
       if (sql.startsWith("INSERT INTO media_jobs")) {
-        const job = { id: a[0], task_type: a[1], state: "queued", policy_code: a[3], error_code: null, created_at: a[5], updated_at: a[6] };
+        const job = { id: a[0], task_type: a[1], state: "queued", request_json: a[2], policy_code: a[3], error_code: null, created_at: a[5], updated_at: a[6] };
         this.jobs.set(job.id, job);
         if (a[4]) this.keys.set(a[4], job.id);
+      } else if (sql.startsWith("UPDATE media_jobs SET state = ?, error_code = ?")) {
+        const job = this.jobs.get(a[3]);
+        if (job) { job.state = a[0]; job.error_code = a[1]; job.updated_at = a[2]; }
       } else if (sql.startsWith("INSERT INTO agent_tasks")) {
         this.tasks.set(a[0], { id: a[0], job_id: a[1], agent_id: a[2], sequence_no: a[3], state: "planned", created_at: a[4], updated_at: a[5] });
       } else if (sql.startsWith("UPDATE agent_tasks SET state = 'skipped'")) {
@@ -107,6 +117,26 @@ test("job status returns the persisted job and ordered agent tasks", async () =>
   assert.equal(response.status, 200);
   assert.equal(body.job.id, job.id);
   assert.equal(body.tasks.length, 3);
+});
+
+test("queue consumer records a durable failure code when the engine is not configured", async () => {
+  const created = await worker.fetch(new Request("https://api.example/api/v1/jobs", {
+    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true, url: "https://youtube.com/watch?v=abc" })
+  }), env);
+  const { job } = await created.json();
+  let acknowledged = false;
+  await worker.queue({ messages: [{
+    body: { jobId: job.id },
+    ack() { acknowledged = true; },
+    retry() { throw new Error("unexpected queue retry"); }
+  }] }, env);
+  const response = await worker.fetch(new Request("https://api.example/api/v1/jobs/" + job.id, {
+    headers: { Authorization: "Bearer " + token }
+  }), env);
+  const body = await response.json();
+  assert.equal(acknowledged, true);
+  assert.equal(body.job.state, "failed");
+  assert.equal(body.job.error_code, "media_engine_not_configured");
 });
 
 test("queued job cancellation updates job and pending agent tasks", async () => {
