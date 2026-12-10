@@ -300,7 +300,7 @@ export default {
       }
       const platform = platformFor(target.hostname);
       return json({
-        acceptedForInspection: true,
+        urlSyntaxAccepted: true,
         platform: platform ? platform.name : "unrecognized",
         adapterStatus: platform ? platform.status : "unsupported",
         extractionStarted: false,
