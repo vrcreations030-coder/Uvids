@@ -29,6 +29,16 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(error, "non_public_address_rejected")
 
     @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_inspection_does_not_require_download_format_or_rights(self, _):
+        request, error = engine.validate_request({"url": "https://media.example.com/video"}, "inspect")
+        self.assertIsNone(error)
+        self.assertEqual(request, {"url": "https://media.example.com/video", "format": "metadata"})
+
+    def test_rejects_unknown_operation(self):
+        _, error = engine.validate_request({"url": "https://media.example.com/video"}, "transcribe")
+        self.assertEqual(error, "unsupported_operation")
+
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
     def test_download_requires_rights_confirmation(self, _):
         _, error = engine.validate_request({"url": "https://media.example.com/video", "format": "mp4"}, "download")
         self.assertEqual(error, "rights_confirmation_required")
