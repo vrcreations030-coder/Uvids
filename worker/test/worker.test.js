@@ -72,3 +72,16 @@ test("queued-job cancellation requires internal credentials and D1", async () =>
   const unavailable = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/cancel`, { method: "POST", headers: auth }), env);
   assert.equal(unavailable.status, 503);
 });
+
+test("provider routing is internal and fails closed without registry data", async () => {
+  const denied = await worker.fetch(new Request("https://api.example/api/v1/providers/route", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ platformId: "youtube", operation: "inspect", accessMode: "official_api" })
+  }), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request("https://api.example/api/v1/providers/route", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ platformId: "youtube", operation: "inspect", accessMode: "official_api" })
+  }), env);
+  assert.equal(unavailable.status, 503);
+});
