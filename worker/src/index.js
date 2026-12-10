@@ -145,11 +145,147 @@ async function writeHourlyReport(env, scheduledTime) {
   ]);
   return { stored: true, periodStart, periodEnd };
 }
+
+async function selectEngineProvider(env, platformId, operation, format) {
+  const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id WHERE c.platform_id = ? AND c.operation = ? AND c.access_mode = 'public_page' AND c.format = ?")
+    .bind(platformId, operation, format).all();
+  const rows = result.results || [];
+  return selectEligibleProviders({
+    platformId, operation, accessMode: "public_page", format,
+    providers: rows.map(row => ({ id: row.provider_id, display_name: row.display_name, adapter_key: row.adapter_key, status: row.provider_status, terms_reviewed_at: row.terms_reviewed_at, latency_ms: row.latency_ms })),
+    capabilities: rows.map(row => ({ provider_id: row.provider_id, platform_id: row.platform_id, operation: row.operation, access_mode: row.access_mode, format: row.format, status: row.capability_status, verified_at: row.verified_at }))
+  });
+}
+
+async function finishJob(env, jobId, state, errorCode = null) {
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE media_jobs SET state = ?, updated_at = ? WHERE id = ?").bind(state, now, jobId),
+    env.DB.prepare("UPDATE agent_tasks SET state = ?, error_code = ?, updated_at = ? WHERE job_id = ? AND state IN ('planned','queued','running')")
+      .bind(state === "succeeded" ? "succeeded" : "failed", errorCode, now, jobId),
+    env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), state === "succeeded" ? "job.succeeded" : "job.failed", jobId, JSON.stringify({ errorCode }), now)
+  ]);
+}
+
+async function processMediaJob(jobId, env) {
+  if (!env.DB || typeof jobId !== "string") return;
+  const job = await env.DB.prepare("SELECT id, task_type, state, request_json FROM media_jobs WHERE id = ?").bind(jobId).first();
+  if (!job || job.state !== "queued") return;
+  const now = new Date().toISOString();
+  const claimed = await env.DB.prepare("UPDATE media_jobs SET state = 'running', updated_at = ? WHERE id = ? AND state = 'queued'")
+    .bind(now, jobId).run();
+  if (!claimed.meta || claimed.meta.changes !== 1) return;
+
+  let request;
+  try { request = JSON.parse(job.request_json); } catch { await finishJob(env, jobId, "failed", "invalid_job_payload"); return; }
+  const plan = createPlan(request);
+  if (!plan.accepted) { await finishJob(env, jobId, "failed", plan.policy.code); return; }
+  if (!env.MEDIA_ENGINE_URL || !env.MEDIA_ENGINE_TOKEN) { await finishJob(env, jobId, "failed", "media_engine_not_configured"); return; }
+  if (job.task_type === "download" && !env.MEDIA_BUCKET) { await finishJob(env, jobId, "failed", "media_bucket_not_configured"); return; }
+  if (!["inspect", "download"].includes(job.task_type)) { await finishJob(env, jobId, "failed", "task_adapter_not_connected"); return; }
+
+  let target;
+  try { target = new URL(request.url); } catch { await finishJob(env, jobId, "failed", "invalid_url"); return; }
+  if (target.protocol !== "https:" || target.username || target.password || isPrivateHost(target.hostname)) {
+    await finishJob(env, jobId, "failed", "url_rejected"); return;
+  }
+  const platform = platformFor(target.hostname);
+  if (!platform) { await finishJob(env, jobId, "failed", "platform_not_catalogued"); return; }
+
+  const operation = job.task_type === "inspect" ? "inspect" : "download";
+  const format = job.task_type === "inspect" ? "metadata" : (request.format || "Original quality");
+  const route = await selectEngineProvider(env, platform.id, operation, format);
+  if (!route.eligible || route.selected.adapterKey !== "uvids-isolated-engine") {
+    await finishJob(env, jobId, "failed", "no_eligible_engine_provider"); return;
+  }
+
+  let engineUrl;
+  try {
+    engineUrl = new URL(env.MEDIA_ENGINE_URL);
+    if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
+  } catch { await finishJob(env, jobId, "failed", "invalid_engine_configuration"); return; }
+
+  try {
+    const endpoint = job.task_type === "inspect" ? "/v1/inspect" : "/v1/download";
+    const upstream = await fetch(new URL(endpoint, engineUrl), {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json", "Accept": job.task_type === "inspect" ? "application/json" : "application/octet-stream" },
+      body: JSON.stringify(job.task_type === "inspect" ? { url: request.url } : { url: request.url, rightsConfirmed: request.rightsConfirmed, format }),
+      signal: AbortSignal.timeout(900000)
+    });
+    if (!upstream.ok) {
+      const detail = await upstream.text().catch(() => "");
+      await finishJob(env, jobId, "failed", "engine_" + upstream.status + (detail ? "_rejected" : ""));
+      return;
+    }
+
+    if (job.task_type === "inspect") {
+      const metadata = await upstream.json();
+      await env.DB.batch([
+        env.DB.prepare("INSERT OR REPLACE INTO media_job_results (id, job_id, result_json, created_at) VALUES (?, ?, ?, ?)")
+          .bind(crypto.randomUUID(), jobId, JSON.stringify(metadata), new Date().toISOString())
+      ]);
+    } else {
+      if (!upstream.body) { await finishJob(env, jobId, "failed", "empty_engine_output"); return; }
+      const objectKey = "private-media/" + jobId + "/" + crypto.randomUUID();
+      const fileNameHeader = upstream.headers.get("Content-Disposition") || "";
+      const fileNameMatch = fileNameHeader.match(/filename="([^"]{1,180})"/i);
+      const fileName = (fileNameMatch ? fileNameMatch[1] : "uvids-media.bin").replace(/[^A-Za-z0-9._-]/g, "_");
+      const contentType = upstream.headers.get("Content-Type") || "application/octet-stream";
+      await env.MEDIA_BUCKET.put(objectKey, upstream.body, {
+        httpMetadata: { contentType },
+        customMetadata: { jobId }
+      });
+      const stored = await env.MEDIA_BUCKET.head(objectKey);
+      if (!stored) { await finishJob(env, jobId, "failed", "storage_verification_failed"); return; }
+      const createdAt = new Date();
+      const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
+      await env.DB.prepare("INSERT INTO media_outputs (id, job_id, object_key, file_name, content_type, size_bytes, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), jobId, objectKey, fileName, contentType, stored.size, expiresAt, createdAt.toISOString()).run();
+    }
+    await finishJob(env, jobId, "succeeded");
+  } catch {
+    await finishJob(env, jobId, "failed", "engine_or_storage_error");
+  }
+}
+
+async function dispatchPendingJobs(env) {
+  if (!env.DB || !env.MEDIA_JOBS_QUEUE) return { dispatched: 0, skipped: true };
+  const pending = await env.DB.prepare("SELECT o.id, o.job_id FROM job_dispatch_outbox o JOIN media_jobs j ON j.id = o.job_id WHERE o.state = 'pending' AND j.state = 'queued' ORDER BY o.created_at LIMIT 20").all();
+  let dispatched = 0;
+  for (const item of pending.results || []) {
+    try {
+      await env.MEDIA_JOBS_QUEUE.send({ jobId: item.job_id });
+      const now = new Date().toISOString();
+      await env.DB.prepare("UPDATE job_dispatch_outbox SET state = 'sent', attempt_count = attempt_count + 1, last_error_code = NULL, updated_at = ? WHERE id = ? AND state = 'pending'")
+        .bind(now, item.id).run();
+      dispatched++;
+    } catch {
+      await env.DB.prepare("UPDATE job_dispatch_outbox SET attempt_count = attempt_count + 1, last_error_code = 'queue_send_failed', updated_at = ? WHERE id = ?")
+        .bind(new Date().toISOString(), item.id).run();
+    }
+  }
+  return { dispatched, skipped: false };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
-    const report = writeHourlyReport(env, controller.scheduledTime);
-    if (ctx && typeof ctx.waitUntil === "function") return ctx.waitUntil(report);
-    return report;
+    const tasks = [dispatchPendingJobs(env)];
+    if (controller.cron === "0 * * * *") tasks.push(writeHourlyReport(env, controller.scheduledTime));
+    const work = Promise.allSettled(tasks);
+    if (ctx && typeof ctx.waitUntil === "function") return ctx.waitUntil(work);
+    return work;
+  },
+  async queue(batch, env) {
+    for (const message of batch.messages) {
+      try {
+        await processMediaJob(message.body && message.body.jobId, env);
+        message.ack();
+      } catch {
+        message.retry();
+      }
+    }
   },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
