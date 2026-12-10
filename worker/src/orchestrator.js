@@ -16,6 +16,7 @@ export function evaluatePolicy(input) {
   const description = typeof input.description === "string" ? input.description.toLowerCase() : "";
   if (!Object.hasOwn(TASK_PLANS, task)) return { allowed: false, code: "unsupported_task", reason: "This task type is not registered." };
   if (input.publicMedia !== true) return { allowed: false, code: "public_media_required", reason: "Only publicly accessible media is in scope." };
+  if (task !== "inspect" && input.rightsConfirmed !== true) return { allowed: false, code: "rights_confirmation_required", reason: "Confirm you have the rights or permission to use this media before processing it." };
   const blocked = BLOCKED_TERMS.find(term => description.includes(term));
   if (blocked) return { allowed: false, code: "policy_denied", reason: "The request appears to seek restricted access or access-control circumvention." };
   return { allowed: true, code: "policy_passed", reason: "Initial request policy checks passed; provider and rights checks are still required." };
