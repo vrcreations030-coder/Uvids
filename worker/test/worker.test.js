@@ -253,3 +253,11 @@ test("engine inspection route requires auth and configured D1", async () => {
   }), env);
   assert.equal(unavailable.status, 503);
 });
+
+test("private output download route requires authentication and storage", async () => {
+  const jobId = "123e4567-e89b-42d3-a456-426614174000";
+  const denied = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/download`), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/download`, { headers: auth }), env);
+  assert.equal(unavailable.status, 503);
+});
