@@ -1,0 +1,64 @@
+# Uvids PRO — Internal API Contract (v1)
+
+All routes except the health endpoint are internal/admin-only. Send the bearer token in the `Authorization: Bearer <token>` header. Never expose `ADMIN_API_TOKEN` in frontend code.
+
+## Health
+
+`GET /api/v1/health`
+
+Public and non-sensitive. Reports service identity and whether providers/agents are actually operational.
+
+## Internal catalog
+
+- `GET /api/v1/agents` — role catalog; current statuses remain `planned`.
+- `GET /api/v1/platforms` — recognized platform domains and adapter connection status.
+- `GET /api/v1/ops/summary` — aggregate counts; requires D1.
+
+## Plan a task
+
+`POST /api/v1/orchestrator/plan`
+
+Example request:
+
+```json
+{
+  "task": "inspect",
+  "publicMedia": true,
+  "description": "Inspect a public URL that I am allowed to use"
+}
+```
+
+This returns a plan only. It does not execute agents or contact providers. `publicMedia: true` is a user declaration, not proof of rights or platform eligibility.
+
+## Create a durable job
+
+`POST /api/v1/jobs` requires the D1 `DB` binding.
+
+Example request:
+
+```json
+{
+  "task": "creator_pack",
+  "publicMedia": true,
+  "description": "Create a creator pack from permitted public media"
+}
+```
+
+Optional `Idempotency-Key` header: 8–128 characters from `A-Z a-z 0-9 . _ : -`. Repeating a key returns the existing job rather than creating a duplicate.
+
+The endpoint stores the job as `queued` and its agent tasks as `planned`. It does not start execution.
+
+## Read and cancel a job
+
+- `GET /api/v1/jobs/:id` — returns the job and ordered agent task states.
+- `POST /api/v1/jobs/:id/cancel` — cancels a queued job before execution; planned/queued agent tasks become skipped. Running or completed jobs are not cancellable through this route.
+
+## Configuration
+
+1. Create a D1 database in the intended Cloudflare account.
+2. Set the real D1 database ID in `worker/wrangler.toml` under the `DB` binding.
+3. Apply migrations from the `worker` directory with Wrangler.
+4. Configure `ADMIN_API_TOKEN` as a Worker secret and `APP_ORIGIN` as the exact frontend origin.
+5. Keep public developer access disabled.
+
+Do not commit tokens or provider credentials. No provider adapter, queue consumer, media worker, or extraction path is active in this milestone.
