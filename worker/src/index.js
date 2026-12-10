@@ -244,7 +244,9 @@ async function processMediaJob(jobId, env) {
     });
     if (!upstream.ok) {
       const detail = await upstream.text().catch(() => "");
-      await finishJob(env, jobId, "failed", "engine_" + upstream.status + (detail ? "_rejected" : ""));
+      const code = "engine_" + upstream.status + (detail ? "_rejected" : "");
+      if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "failed", code);
+      await finishJob(env, jobId, "failed", code);
       return;
     }
 
@@ -255,7 +257,10 @@ async function processMediaJob(jobId, env) {
           .bind(crypto.randomUUID(), jobId, JSON.stringify(metadata), new Date().toISOString())
       ]);
     } else {
-      if (!upstream.body) { await finishJob(env, jobId, "failed", "empty_engine_output"); return; }
+      if (!upstream.body) {
+        await setAgentTaskState(env, jobId, "media-extraction", "failed", "empty_engine_output");
+        await finishJob(env, jobId, "failed", "empty_engine_output"); return;
+      }
       const objectKey = "private-media/" + jobId + "/" + crypto.randomUUID();
       const fileNameHeader = upstream.headers.get("Content-Disposition") || "";
       const fileNameMatch = fileNameHeader.match(/filename="([^"]{1,180})"/i);
@@ -266,7 +271,10 @@ async function processMediaJob(jobId, env) {
         customMetadata: { jobId }
       });
       const stored = await env.MEDIA_BUCKET.head(objectKey);
-      if (!stored) { await finishJob(env, jobId, "failed", "storage_verification_failed"); return; }
+      if (!stored) {
+        await setAgentTaskState(env, jobId, "media-extraction", "failed", "storage_verification_failed");
+        await finishJob(env, jobId, "failed", "storage_verification_failed"); return;
+      }
       const createdAt = new Date();
       const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
       await env.DB.prepare("INSERT INTO media_outputs (id, job_id, object_key, file_name, content_type, size_bytes, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
