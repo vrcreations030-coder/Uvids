@@ -26,7 +26,13 @@ test("engine base URL rejects non-standard ports and embedded paths", async () =
     "https://user:pass@engine.example",
     "https://engine.example/private-prefix",
     "https://engine.example/?target=internal",
-    "http://engine.example"
+    "http://engine.example",
+    "https://localhost",
+    "https://127.0.0.1",
+    "https://10.0.0.8",
+    "https://172.16.0.5",
+    "https://192.168.1.10",
+    "https://[::1]"
   ]) {
     const response = await worker.fetch(new Request("https://api.example/api/v1/engine/health", {
       headers: auth
@@ -51,7 +57,15 @@ test("internal agent catalog labels every agent as planned", async () => {
 });
 
 test("direct metadata inspection rejects unsafe engine base URLs", async () => {
-  for (const mediaEngineUrl of ["https://engine.example:8443", "https://engine.example/internal/path"]) {
+  for (const mediaEngineUrl of [
+    "https://engine.example:8443",
+    "https://engine.example/internal/path",
+    "https://localhost",
+    "https://127.0.0.1",
+    "https://10.1.2.3",
+    "https://192.168.0.10",
+    "https://[::1]"
+  ]) {
     const response = await worker.fetch(new Request("https://api.example/api/v1/media/engine/inspect", {
       method: "POST",
       headers: { ...auth, "Content-Type": "application/json" },
