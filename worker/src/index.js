@@ -3,16 +3,16 @@ import { selectEligibleProviders } from "./provider-router.js";
 import { inspectMediaOutput, createBoundedMediaStream } from "./output-guard.js";
 
 const AGENTS = [
-  ["master-commander", "Master Commander", "Plans and coordinates bounded tasks."],
-  ["security-guardian", "Security Guardian", "Independent security and policy veto."],
-  ["platform-intelligence", "Platform Intelligence", "Detects platform and declared capabilities."],
-  ["api-router", "API Router", "Selects eligible providers using capability and health data."],
-  ["media-extraction", "Media Extraction", "Resolves supported public media through approved adapters."],
-  ["media-processing", "Media Processing", "Processes and verifies media outputs."],
-  ["transcript-ai", "Transcript AI", "Captions, speech-to-text, and translation."],
-  ["creator-ai", "Creator AI", "Titles, descriptions, summaries, and hashtags."],
-  ["visual-intelligence", "Visual Intelligence", "Thumbnail concepts and visual assets."],
-  ["secretary-agent", "Secretary Agent", "Operational reports and recommendations."]
+  ["master-commander", "BHOOPENDRA PATEL · AI Commander", "Coordinates all nine specialist roles; cannot override the independent security veto."],
+  ["security-guardian", "Ashish Awasthi · Security & QA", "Independent security and policy veto; coordinates deterministic output-quality checks."],
+  ["platform-intelligence", "Payal Shrivas · Platform Intelligence", "Detects platform and declared capabilities."],
+  ["api-router", "Kanishta Chaudhary · API Routing", "Selects eligible providers using capability and health data."],
+  ["media-extraction", "Rishabh Shrivas · Media Extraction", "Resolves supported public media through approved adapters."],
+  ["media-processing", "Gopal Shukla · Media Processing", "Processes and verifies media outputs."],
+  ["transcript-ai", "Sachin Patel · Transcript AI", "Captions, speech-to-text, and translation."],
+  ["creator-ai", "Ankita Mishra · Creator Intelligence", "Titles, descriptions, summaries, and hashtags."],
+  ["visual-intelligence", "Nitesh Kumar · Thumbnail & Visual AI", "Thumbnail concepts and visual assets."],
+  ["secretary-agent", "Vicky Shrivas · Secretary & Operations", "Operational reports, system monitoring, and recommendations."]
 ];
 
 const PLATFORMS = [
