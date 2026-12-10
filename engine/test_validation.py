@@ -1,0 +1,42 @@
+import importlib.util
+import os
+import unittest
+from unittest.mock import patch
+
+os.environ["UVIDS_ALLOWED_DOMAINS"] = "example.com"
+spec = importlib.util.spec_from_file_location("uvids_engine", os.path.join(os.path.dirname(__file__), "..", "server.py"))
+engine = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(engine)
+
+class ValidationTests(unittest.TestCase):
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_allows_admin_allowlisted_public_https_host(self, _):
+        url, error = engine.validate_public_url("https://media.example.com/watch/1")
+        self.assertIsNone(error)
+        self.assertEqual(url, "https://media.example.com/watch/1")
+
+    def test_rejects_unlisted_domain(self):
+        _, error = engine.validate_public_url("https://youtube.com/watch?v=1")
+        self.assertEqual(error, "domain_not_enabled_by_admin")
+
+    def test_rejects_embedded_credentials_and_http(self):
+        _, error = engine.validate_public_url("http://user:pass@example.com/video")
+        self.assertEqual(error, "https_url_without_credentials_required")
+
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("127.0.0.1", 443))])
+    def test_rejects_private_resolution(self, _):
+        _, error = engine.validate_public_url("https://media.example.com/video")
+        self.assertEqual(error, "non_public_address_rejected")
+
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_download_requires_rights_confirmation(self, _):
+        _, error = engine.validate_request({"url": "https://media.example.com/video", "format": "mp4"}, "download")
+        self.assertEqual(error, "rights_confirmation_required")
+
+    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    def test_format_is_allowlisted(self, _):
+        _, error = engine.validate_request({"url": "https://media.example.com/video", "rightsConfirmed": True, "format": "arbitrary"}, "download")
+        self.assertEqual(error, "unsupported_format")
+
+if __name__ == "__main__":
+    unittest.main()
