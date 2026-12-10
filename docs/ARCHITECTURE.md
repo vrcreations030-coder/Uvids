@@ -27,13 +27,13 @@
 | BHOOPENDRA PATEL · AI Commander | Plan and coordinate all specialist roles | Cannot override Ashish's independent security veto |
 | Ashish Awasthi · Security & QA | Security policy gate and quality-check coordination | Deny by default; QA checks remain deterministic unless a real agent is deployed |
 | Payal Shrivas · Platform Intelligence | Detect platform and task capabilities | No universal-support claims |
-| Kanishta Chaudhary · API Routing | Select eligible provider | No policy-evasion failover |
+| Vicky Shrivas · API Routing | Select eligible provider | No policy-evasion failover |
 | Rishabh Shrivas · Media Extraction | Resolve supported public media | Respect platform/provider terms |
 | Gopal Shukla · Media Processing | Convert and verify output | Validate MIME, signature, size, duration |
 | Sachin Patel · Transcript AI | Captions, speech-to-text, translation | Respect rights and provider limits |
 | Ankita Mishra · Creator Intelligence | Summaries and content packs | Label generated content accurately |
 | Nitesh Kumar · Thumbnail & Visual AI | Thumbnail concepts and assets | Respect source-image rights |
-| Vicky Shrivas · Secretary & Operations | Reports and recommendations | Read-only reporting by default |
+| Kanishta Chaudhary · Secretary & Operations | Reports and recommendations | Read-only reporting by default |
 
 Agents require real tools, scoped permissions, timeouts, task records, telemetry, and tests before being marked operational. Deterministic security controls remain ordinary code, not LLM decisions.
 
