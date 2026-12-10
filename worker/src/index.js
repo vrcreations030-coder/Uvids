@@ -145,13 +145,21 @@ async function writeHourlyReport(env, scheduledTime) {
   const periodStart = start.toISOString();
   const periodEnd = end.toISOString();
   const generatedAt = new Date().toISOString();
-  const [jobs, tasks, providers, security] = await Promise.all([
+  const [jobs, tasks, providers, security, agentBreakdown] = await Promise.all([
     env.DB.prepare("SELECT state, COUNT(*) AS total FROM media_jobs GROUP BY state").all(),
     env.DB.prepare("SELECT state, COUNT(*) AS total FROM agent_tasks GROUP BY state").all(),
     env.DB.prepare("SELECT status, COUNT(*) AS total FROM provider_registry GROUP BY status").all(),
-    env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= ? AND created_at < ? GROUP BY severity").bind(periodStart, periodEnd).all()
+    env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= ? AND created_at < ? GROUP BY severity").bind(periodStart, periodEnd).all(),
+    env.DB.prepare("SELECT agent_id, state, COUNT(*) AS total FROM agent_tasks GROUP BY agent_id, state").all()
   ]);
-  const report = { periodStart, periodEnd, generatedAt, jobs: jobs.results || [], agentTasks: tasks.results || [], providers: providers.results || [], securityEvents: security.results || [], agentsOperational: 0, mediaExecutionEnabled: false };
+  const agentRows = agentBreakdown.results || [];
+  const agents = AGENTS.map(([id, name, responsibility]) => ({
+    id, name, responsibility,
+    tasks: agentRows.filter(row => row.agent_id === id).reduce((sum, row) => sum + Number(row.total || 0), 0),
+    states: Object.fromEntries(agentRows.filter(row => row.agent_id === id).map(row => [row.state, Number(row.total || 0)])),
+    operational: false
+  }));
+  const report = { periodStart, periodEnd, generatedAt, jobs: jobs.results || [], agentTasks: tasks.results || [], agents, providers: providers.results || [], securityEvents: security.results || [], agentsOperational: 0, mediaExecutionEnabled: false };
   await env.DB.batch([
     env.DB.prepare("INSERT OR REPLACE INTO hourly_reports (id, period_start, period_end, report_json, generated_at) VALUES (?, ?, ?, ?, ?)").bind(crypto.randomUUID(), periodStart, periodEnd, JSON.stringify(report), generatedAt),
     env.DB.prepare("INSERT INTO audit_logs (id, event_type, detail_json, created_at) VALUES (?, 'report.hourly_generated', ?, ?)").bind(crypto.randomUUID(), JSON.stringify({ periodStart, periodEnd }), generatedAt)
@@ -663,18 +671,27 @@ export default {
 
     if (path === "/api/v1/ops/summary" && request.method === "GET") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
-      const [jobs, tasks, providers, platforms, security] = await Promise.all([
+      const [jobs, tasks, providers, platforms, security, agentBreakdown] = await Promise.all([
         env.DB.prepare("SELECT state, COUNT(*) AS total FROM media_jobs GROUP BY state").all(),
         env.DB.prepare("SELECT state, COUNT(*) AS total FROM agent_tasks GROUP BY state").all(),
         env.DB.prepare("SELECT status, COUNT(*) AS total FROM provider_registry GROUP BY status").all(),
         env.DB.prepare("SELECT status, COUNT(*) AS total FROM platform_registry GROUP BY status").all(),
-        env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE datetime(created_at) >= datetime('now', '-24 hours') GROUP BY severity").all()
+        env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE datetime(created_at) >= datetime('now', '-24 hours') GROUP BY severity").all(),
+        env.DB.prepare("SELECT agent_id, state, COUNT(*) AS total FROM agent_tasks GROUP BY agent_id, state").all()
       ]);
+      const agentRows = agentBreakdown.results || [];
+      const agents = AGENTS.map(([id, name, responsibility]) => ({
+        id, name, responsibility,
+        tasks: agentRows.filter(row => row.agent_id === id).reduce((sum, row) => sum + Number(row.total || 0), 0),
+        states: Object.fromEntries(agentRows.filter(row => row.agent_id === id).map(row => [row.state, Number(row.total || 0)])),
+        operational: false
+      }));
       const readiness = await getMediaReadiness(env);
       return json({
         generatedAt: new Date().toISOString(),
         jobs: jobs.results || [],
         agentTasks: tasks.results || [],
+        agents,
         providers: providers.results || [],
         platforms: platforms.results || [],
         securityEventsLast24Hours: security.results || [],
