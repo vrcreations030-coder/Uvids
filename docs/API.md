@@ -65,7 +65,7 @@ Current engine dispatch supports only `inspect` and `download`. `transcribe` and
 
 ## Read, cancel, and retrieve output
 
-- `GET /api/v1/jobs/:id` — returns job, ordered agent task states, activity timeline, metadata, output metadata, and a private download path when available.
+- `GET /api/v1/jobs/:id` — returns job, nullable persisted `error_code`, ordered agent task states, activity timeline, metadata, output metadata, and a private download path when available.
 - `POST /api/v1/jobs/:id/cancel` — cancels queued jobs only.
 - `GET /api/v1/jobs/:id/download` — authenticated proxy to private R2 output; output expires after 24 hours and is not exposed as a public object URL.
 
@@ -84,7 +84,7 @@ Example:
 }
 ```
 
-A provider is eligible only when the exact platform capability and provider capability rows are both marked eligible with verification timestamps, the provider is healthy, and provider terms have a review timestamp. Failover candidates must match the exact same capability tuple.
+A provider is eligible only when the exact platform capability and provider capability rows are both marked eligible with verification timestamps, the provider is healthy, and provider terms have a review timestamp. Provider health must have been checked within the last ten minutes. Failover candidates must match the exact same capability tuple.
 
 ## Admin capability attestation
 
