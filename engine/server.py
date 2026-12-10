@@ -63,9 +63,13 @@ def validate_request(data: object, operation: str) -> tuple[dict | None, str | N
     url, error = validate_public_url(data.get("url"))
     if error:
         return None, error
-    if operation == "download" and data.get("rightsConfirmed") is not True:
+    if operation == "inspect":
+        return {"url": url, "format": "metadata"}, None
+    if operation != "download":
+        return None, "unsupported_operation"
+    if data.get("rightsConfirmed") is not True:
         return None, "rights_confirmation_required"
-    fmt = data.get("format", "best")
+    fmt = data.get("format", "Original quality")
     if not isinstance(fmt, str) or fmt not in FORMATS:
         return None, "unsupported_format"
     return {"url": url, "format": fmt}, None
