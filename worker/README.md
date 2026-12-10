@@ -30,7 +30,7 @@
 
 ## Required deployment configuration
 
-1. Create D1 database and apply every migration in `migrations/`.
+1. Create D1, R2, Queue, and dead-letter resources. Use `wrangler.example.toml` as the complete binding template; replace every placeholder with the real account values before deploying.\n2. Apply every migration in `migrations/` to the remote D1 database.
 2. Configure D1 binding `DB`.
 3. Create R2 bucket and bind it as `MEDIA_BUCKET`.
 4. Create Cloudflare Queue and bind producer/consumer as `MEDIA_JOBS_QUEUE`.
@@ -67,4 +67,4 @@ python3 test/check_migrations.py
 python3 test/check_frontend.py
 ```
 
-The repository CI runs these checks plus the isolated engine validation tests. Passing CI does not mean Cloudflare resources or media providers are deployed.
+The repository CI runs these checks plus the isolated engine validation tests, validates the Compose configuration, and builds the engine container image. Passing CI does not mean Cloudflare resources or media providers are deployed.
