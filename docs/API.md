@@ -106,3 +106,9 @@ Example request:
 ```
 
 The Worker validates HTTPS URL syntax and catalogued platform, then requires an exact verified provider capability for `inspect / public_page / metadata`, a healthy provider, and reviewed provider terms. Only the `uvids-isolated-engine` adapter is currently dispatched. If no eligible row exists, the request is denied. This endpoint fetches metadata only; it does not download media. Do not mark a capability eligible until platform/provider terms and the exact operation have been reviewed.
+
+## Admin capability registration
+
+`POST /api/v1/admin/provider-capabilities` is internal-only and requires D1. It accepts one exact platform/operation/format at a time, public-page access only, an HTTPS evidence URL, and explicit administrator attestations that platform/provider terms and the exact technical capability have been reviewed. It writes both platform and provider capability records as eligible and places the engine provider in `configured` state. This is a human attestation, not independent legal or technical verification. Do not attest unless the evidence has actually been reviewed.
+
+`GET /api/v1/engine/health` checks the configured engine over HTTPS. If the engine reports ready and a reviewed provider record exists, it records provider health and marks the provider healthy; otherwise it records a degraded state. This endpoint is internal-only.
