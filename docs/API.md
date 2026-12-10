@@ -28,7 +28,7 @@ Example request:
 }
 ```
 
-This returns a plan only. It does not execute agents or contact providers. `publicMedia: true` is a user declaration, not proof of rights or platform eligibility.
+This returns a plan only. It does not execute agents or contact providers. `publicMedia: true` is a user declaration, not proof of rights or platform eligibility. Every task that processes media (download, transcribe, creator pack) also requires `rightsConfirmed: true`; provider terms and capability checks remain mandatory.
 
 ## Create a durable job
 
@@ -40,7 +40,8 @@ Example request:
 {
   "task": "creator_pack",
   "publicMedia": true,
-  "description": "Create a creator pack from permitted public media"
+  "rightsConfirmed": true,
+  "description": "Create a creator pack from media I have permission to use"
 }
 ```
 
