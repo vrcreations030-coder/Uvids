@@ -76,6 +76,17 @@ function platformFor(host) {
   return PLATFORMS.find(p => p.domains.some(d => host === d || host.endsWith("." + d))) || null;
 }
 
+function parseEngineBaseUrl(value) {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        parsed.port !== "" || parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
   const allowed = env.APP_ORIGIN;
@@ -199,11 +210,8 @@ async function recordEngineHealth(env, healthy, latencyMs, httpStatus, errorCode
 
 async function checkEngineHealth(env) {
   if (!env.DB || !env.MEDIA_ENGINE_URL) return { checked: false, reason: "engine_not_configured" };
-  let engineUrl;
-  try {
-    engineUrl = new URL(env.MEDIA_ENGINE_URL);
-    if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
-  } catch {
+  const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+  if (!engineUrl) {
     await recordEngineHealth(env, false, 0, null, "invalid_engine_url");
     return { checked: true, healthy: false, reason: "invalid_engine_url" };
   }
@@ -310,11 +318,8 @@ async function processMediaJob(jobId, env) {
   }
   await setAgentTaskState(env, jobId, "api-router", "succeeded", null, { providerId: route.selected.id });
 
-  let engineUrl;
-  try {
-    engineUrl = new URL(env.MEDIA_ENGINE_URL);
-    if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
-  } catch { await finishJob(env, jobId, "failed", "invalid_engine_configuration"); return; }
+  const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+  if (!engineUrl) { await finishJob(env, jobId, "failed", "invalid_engine_configuration"); return; }
 
   if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "running");
   let pendingObjectKey = null;
@@ -534,11 +539,8 @@ export default {
         await recordEngineHealth(env, false, 0, null, "engine_url_missing");
         return json({ configured: false, connected: false, reason: "media_engine_url_missing" }, 200, headers);
       }
-      let engineUrl;
-      try {
-        engineUrl = new URL(env.MEDIA_ENGINE_URL);
-        if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
-      } catch {
+      const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+      if (!engineUrl) {
         await recordEngineHealth(env, false, 0, null, "invalid_engine_url");
         return json({ configured: true, connected: false, reason: "invalid_engine_url" }, 503, headers);
       }
