@@ -152,3 +152,25 @@ test("queued job cancellation updates job and pending agent tasks", async () => 
   assert.equal(body.job.state, "cancelled");
   assert.ok([...env.DB.tasks.values()].filter(task => task.job_id === job.id).every(task => task.state === "skipped"));
 });
+
+test("duplicate queue delivery cannot execute an already-finished job twice", async () => {
+  const created = await worker.fetch(new Request("https://api.example/api/v1/jobs", {
+    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true, url: "https://youtube.com/watch?v=abc" })
+  }), env);
+  const { job } = await created.json();
+  let ackCount = 0;
+  const delivery = () => ({
+    body: { jobId: job.id },
+    ack() { ackCount++; },
+    retry() { throw new Error("unexpected retry for terminal job"); }
+  });
+  await worker.queue({ messages: [delivery()] }, env);
+  await worker.queue({ messages: [delivery()] }, env);
+  const status = await worker.fetch(new Request("https://api.example/api/v1/jobs/" + job.id, {
+    headers: { Authorization: "Bearer " + token }
+  }), env);
+  const body = await status.json();
+  assert.equal(ackCount, 2);
+  assert.equal(body.job.state, "failed");
+  assert.equal(body.job.error_code, "media_engine_not_configured");
+});
