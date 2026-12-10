@@ -146,6 +146,28 @@ async function writeHourlyReport(env, scheduledTime) {
   return { stored: true, periodStart, periodEnd };
 }
 
+async function getMediaReadiness(env) {
+  let mediaProvidersConnected = 0;
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
+      mediaProvidersConnected = Number(row && row.total) || 0;
+    } catch {
+      mediaProvidersConnected = 0;
+    }
+  }
+  const engineConfigured = Boolean(env.MEDIA_ENGINE_URL && env.MEDIA_ENGINE_TOKEN);
+  const queueConfigured = Boolean(env.MEDIA_JOBS_QUEUE);
+  const storageConfigured = Boolean(env.MEDIA_BUCKET);
+  return {
+    engineConfigured,
+    queueConfigured,
+    storageConfigured,
+    mediaProvidersConnected,
+    mediaExecutionEnabled: Boolean(env.DB && engineConfigured && queueConfigured && storageConfigured && mediaProvidersConnected > 0)
+  };
+}
+
 async function recordEngineHealth(env, healthy, latencyMs, httpStatus, errorCode) {
   if (!env.DB) return;
   try {
@@ -378,23 +400,11 @@ export default {
     const headers = { ...cors, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 
     if (path === "/api/v1/health" && request.method === "GET") {
-      let mediaProvidersConnected = 0;
-      if (env.DB) {
-        try {
-          const providers = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
-          mediaProvidersConnected = Number(providers && providers.total) || 0;
-        } catch {
-          mediaProvidersConnected = 0;
-        }
-      }
-      const engineConfigured = Boolean(env.MEDIA_ENGINE_URL && env.MEDIA_ENGINE_TOKEN);
-      const queueConfigured = Boolean(env.MEDIA_JOBS_QUEUE);
-      const storageConfigured = Boolean(env.MEDIA_BUCKET);
-      const mediaExecutionEnabled = Boolean(env.DB && engineConfigured && queueConfigured && storageConfigured && mediaProvidersConnected > 0);
+      const readiness = await getMediaReadiness(env);
       return json({
         status: "ok", service: "uvids-pro-api", version: "v1",
-        databaseConfigured: Boolean(env.DB), engineConfigured, queueConfigured, storageConfigured,
-        mediaProvidersConnected, agentsOperational: 0, mediaExecutionEnabled,
+        databaseConfigured: Boolean(env.DB), ...readiness,
+        agentsOperational: 0,
         healthMode: "configuration-and-eligible-provider-check; engine reachability is checked by the internal engine health endpoint",
         publicDeveloperApiEnabled: false
       }, 200, headers);
@@ -584,6 +594,7 @@ export default {
         env.DB.prepare("SELECT status, COUNT(*) AS total FROM platform_registry GROUP BY status").all(),
         env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= datetime('now', '-24 hours') GROUP BY severity").all()
       ]);
+      const readiness = await getMediaReadiness(env);
       return json({
         generatedAt: new Date().toISOString(),
         jobs: jobs.results || [],
@@ -592,7 +603,7 @@ export default {
         platforms: platforms.results || [],
         securityEventsLast24Hours: security.results || [],
         agentsOperational: 0,
-        mediaExecutionEnabled: false,
+        ...readiness,
         publicDeveloperApiEnabled: false
       }, 200, headers);
     }
