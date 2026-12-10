@@ -50,7 +50,7 @@ class FakeD1 {
       const sql = statement.sql;
       const a = statement.args;
       if (sql.startsWith("INSERT INTO media_jobs")) {
-        const job = { id: a[0], task_type: a[1], state: "queued", policy_code: a[3], created_at: a[5], updated_at: a[6] };
+        const job = { id: a[0], task_type: a[1], state: "queued", policy_code: a[3], error_code: null, created_at: a[5], updated_at: a[6] };
         this.jobs.set(job.id, job);
         if (a[4]) this.keys.set(a[4], job.id);
       } else if (sql.startsWith("INSERT INTO agent_tasks")) {
