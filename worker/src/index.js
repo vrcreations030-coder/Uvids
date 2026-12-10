@@ -316,6 +316,7 @@ async function processMediaJob(jobId, env) {
   } catch { await finishJob(env, jobId, "failed", "invalid_engine_configuration"); return; }
 
   if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "running");
+  let pendingObjectKey = null;
   try {
     const endpoint = job.task_type === "inspect" ? "/v1/inspect" : "/v1/download";
     const upstream = await fetch(new URL(endpoint, engineUrl), {
@@ -345,21 +346,48 @@ async function processMediaJob(jobId, env) {
         await finishJob(env, jobId, "failed", "empty_engine_output"); return;
       }
       const objectKey = "private-media/" + jobId + "/" + crypto.randomUUID();
+      pendingObjectKey = objectKey;
       const fileNameHeader = upstream.headers.get("Content-Disposition") || "";
       const fileNameMatch = fileNameHeader.match(/filename="([^"]{1,180})"/i);
       const fileName = (fileNameMatch ? fileNameMatch[1] : "uvids-media.bin").replace(/[^A-Za-z0-9._-]/g, "_");
-      const contentType = upstream.headers.get("Content-Type") || "application/octet-stream";
-      await env.MEDIA_BUCKET.put(objectKey, upstream.body, {
+      const rawContentType = upstream.headers.get("Content-Type") || "application/octet-stream";
+      const contentType = rawContentType.split(";")[0].trim().toLowerCase();
+      if (!(contentType.startsWith("video/") || contentType.startsWith("audio/") || contentType === "application/octet-stream")) {
+        throw new Error("engine_output_type_rejected");
+      }
+      const declaredLength = Number(upstream.headers.get("Content-Length"));
+      const configuredMax = Number(env.MAX_MEDIA_OUTPUT_BYTES || 1024 * 1024 * 1024);
+      const maxOutputBytes = Number.isSafeInteger(configuredMax) && configuredMax > 0 ? configuredMax : 1024 * 1024 * 1024;
+      if (!Number.isSafeInteger(declaredLength) || declaredLength <= 0 || declaredLength > maxOutputBytes) {
+        throw new Error("engine_output_size_rejected");
+      }
+      let streamedBytes = 0;
+      const boundedBody = upstream.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          streamedBytes += chunk.byteLength;
+          if (streamedBytes > maxOutputBytes || streamedBytes > declaredLength) {
+            throw new Error("engine_output_size_rejected");
+          }
+          controller.enqueue(chunk);
+        },
+        flush() {
+          if (streamedBytes !== declaredLength) throw new Error("engine_output_length_mismatch");
+        }
+      }));
+      await env.MEDIA_BUCKET.put(objectKey, boundedBody, {
         httpMetadata: { contentType },
         customMetadata: { jobId }
       });
       const stored = await env.MEDIA_BUCKET.head(objectKey);
-      if (!stored) {
+      if (!stored || stored.size !== declaredLength || stored.size > maxOutputBytes) {
+        await env.MEDIA_BUCKET.delete(objectKey).catch(() => {});
+        pendingObjectKey = null;
         await setAgentTaskState(env, jobId, "media-extraction", "failed", "storage_verification_failed");
         await finishJob(env, jobId, "failed", "storage_verification_failed"); return;
       }
       const createdAt = new Date();
       const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
+      pendingObjectKey = null;
       await env.DB.prepare("INSERT INTO media_outputs (id, job_id, object_key, file_name, content_type, size_bytes, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(crypto.randomUUID(), jobId, objectKey, fileName, contentType, stored.size, expiresAt, createdAt.toISOString()).run();
       await setAgentTaskState(env, jobId, "media-extraction", "succeeded", null, { bytes: stored.size });
@@ -367,6 +395,7 @@ async function processMediaJob(jobId, env) {
     }
     await finishJob(env, jobId, "succeeded");
   } catch (error) {
+    if (pendingObjectKey && env.MEDIA_BUCKET) await env.MEDIA_BUCKET.delete(pendingObjectKey).catch(() => {});
     if (error instanceof RetryableEngineError || error?.name === "TimeoutError" || error?.name === "AbortError") {
       throw error instanceof RetryableEngineError ? error : new RetryableEngineError("engine_timeout");
     }
