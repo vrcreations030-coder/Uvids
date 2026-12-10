@@ -5,8 +5,8 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48539106505` — successful.
-- Automated validation: 42/42 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 7/7 isolated engine tests passed.
+- Latest verified CI run: `48539986544` — successful.
+- Automated validation: 42/42 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 10/10 isolated engine tests passed.
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
@@ -19,7 +19,8 @@ Last updated: 2026-12-10
 - [x] D1 migrations for jobs, agent tasks/activity, provider/platform capability records, audit, reports, queue outbox, and private output metadata.
 - [x] Durable job creation, idempotency, cancellation of queued jobs, Queue dispatch/consumer, and fail-closed provider selection.
 - [x] Real task-stage status/activity persistence for the current inspect/download pipeline.
-- [x] Isolated Docker engine using yt-dlp and FFmpeg; fixed output presets, input allowlist, DNS public-address check, no cookies/netrc, rights confirmation, output/time limits.
+- [x] Isolated Docker engine using yt-dlp and FFmpeg; fixed output presets, input allowlist, DNS public-address check, standard HTTPS port enforcement, no cookies/netrc, rights confirmation, output/time limits.
+- [x] Fixed metadata inspection validation so inspection no longer requires a download preset or download-rights attestation; added regression coverage.
 - [x] Private R2 output metadata and authenticated download proxy with 24-hour expiry/cleanup path.
 - [x] Admin capability attestation endpoint and engine health recording.
 - [x] Hourly deterministic operations report and CI workflow.
@@ -47,6 +48,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48539106505` successful.
-- Last verified automated counts: 42 Worker tests, 7 engine validation tests.
+- Latest code validation: CI run `48539986544` successful.
+- Last verified automated counts: 42 Worker tests, 10 engine validation tests.
 - Next coding focus: improve per-stage retries/circuit breaker and complete user-session/RBAC design only after infrastructure is available.
