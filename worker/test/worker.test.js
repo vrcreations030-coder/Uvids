@@ -16,6 +16,27 @@ test("health endpoint is public and reports no active extraction", async () => {
   assert.equal(body.publicDeveloperApiEnabled, false);
 });
 
+test("engine base URL rejects non-standard ports and embedded paths", async () => {
+  const DB = {
+    prepare() { return { async first() { return null; } }; },
+    async batch() { return []; }
+  };
+  for (const mediaEngineUrl of [
+    "https://engine.example:8443",
+    "https://user:pass@engine.example",
+    "https://engine.example/private-prefix",
+    "https://engine.example/?target=internal",
+    "http://engine.example"
+  ]) {
+    const response = await worker.fetch(new Request("https://api.example/api/v1/engine/health", {
+      headers: auth
+    }), { ...env, DB, MEDIA_ENGINE_URL: mediaEngineUrl });
+    const body = await response.json();
+    assert.equal(response.status, 503, mediaEngineUrl);
+    assert.equal(body.reason, "invalid_engine_url", mediaEngineUrl);
+  }
+});
+
 test("internal agent catalog rejects missing credentials", async () => {
   const response = await worker.fetch(new Request("https://api.example/api/v1/agents"), env);
   assert.equal(response.status, 401);
