@@ -16,13 +16,13 @@ This container service is a separate compute tier for yt-dlp and FFmpeg. It is n
 
 1. Create a strong random token and set it as `UVIDS_ENGINE_TOKEN`.
 2. Set `UVIDS_ALLOWED_DOMAINS` to only domains that have been reviewed for the intended operation and platform terms. Example syntax: `example.org,media.example.org`. Do not copy this example as a production allowlist.
-3. Run `docker compose up --build -d` from this directory.
-4. Keep the service private behind a firewall or private network. Do not expose port 8788 directly to the public internet.
-5. Test `GET /health` and the validation tests before connecting it to the Worker.
+3. Run `docker compose up --build -d` from this directory. The host port is bound to `127.0.0.1:8788`, not all network interfaces.
+4. Put a host-based Cloudflare Tunnel or another protected HTTPS ingress in front of the loopback service. Keep the origin private; do not expose port 8788 directly to the public internet. The Worker authenticates media requests with `MEDIA_ENGINE_TOKEN`.
+5. Test `GET /health` locally and run the validation tests before connecting it to the Worker.
 
 ## Important network boundary
 
-The service validates the input hostname and its DNS answers, but yt-dlp may follow manifests, redirects, and media CDN URLs on other hosts. DNS can also change between validation and the downloader's connection. Production deployment MUST enforce outbound network egress restrictions at the container/host firewall layer, deny private/link-local/metadata ranges, and permit only reviewed platform/CDN destinations. The hostname check alone is not a complete SSRF defense.
+The service validates the input hostname and its DNS answers, but yt-dlp may follow manifests, redirects, and media CDN URLs on other hosts. DNS can also change between validation and the downloader's connection. Production deployment MUST enforce outbound network egress restrictions at the container/host firewall layer, deny private, loopback, link-local, reserved, and metadata ranges, and permit only reviewed platform/CDN destinations. Do not assume the input domain allowlist is a complete outbound firewall. The hostname check alone is not a complete SSRF defense.
 
 ## Current limitations
 
