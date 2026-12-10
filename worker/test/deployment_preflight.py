@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "wrangler.example.toml"
 
 
-def _https_origin(value: object) -> bool:
+def _https_origin(value: object, allow_root_slash: bool = False) -> bool:
     if not isinstance(value, str) or not value or any(token in value for token in ("YOUR-", "REPLACE_", "example.com")):
         return False
     try:
@@ -25,7 +25,7 @@ def _https_origin(value: object) -> bool:
             and parsed.username is None
             and parsed.password is None
             and port in (None, 443)
-            and parsed.path in ("", "/")
+            and (parsed.path == "" or (allow_root_slash and parsed.path == "/"))
             and not parsed.query
             and not parsed.fragment
         )
@@ -65,7 +65,7 @@ def validate(config: dict) -> list[str]:
     variables = config.get("vars", {})
     if not _https_origin(variables.get("APP_ORIGIN")):
         errors.append("APP_ORIGIN must be the real HTTPS site origin (no path, query, or fragment).")
-    if not _https_origin(variables.get("MEDIA_ENGINE_URL")):
+    if not _https_origin(variables.get("MEDIA_ENGINE_URL"), allow_root_slash=True):
         errors.append("MEDIA_ENGINE_URL must be the real standard-port HTTPS engine origin (no path, query, or fragment).")
     if "ADMIN_API_TOKEN" in variables or "MEDIA_ENGINE_TOKEN" in variables:
         errors.append("Secret tokens must be stored as Worker secrets, never in vars.")
@@ -88,6 +88,9 @@ def self_test() -> None:
     invalid = copy.deepcopy(candidate)
     invalid["vars"]["MEDIA_ENGINE_URL"] = "https://engine.example.org:8443/private"
     assert any("MEDIA_ENGINE_URL" in error for error in validate(invalid))
+    invalid = copy.deepcopy(candidate)
+    invalid["vars"]["APP_ORIGIN"] = "https://studio.example.org/"
+    assert any("APP_ORIGIN" in error for error in validate(invalid))
     invalid = copy.deepcopy(candidate)
     invalid["vars"]["ADMIN_API_TOKEN"] = "must-not-be-here"
     assert any("Secret tokens" in error for error in validate(invalid))
