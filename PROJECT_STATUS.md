@@ -5,13 +5,14 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48553387702` — successful.
+- Latest verified CI run: `48554652177` — successful.
 - Automated validation: 58/58 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template and production deployment preflight self-test passed; workspace/admin frontend scripts passed syntax checks; 18/18 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
+- Deployment preflight now rejects zero UUIDs for D1, missing Queue/DLQ bindings, incomplete retry policy, non-standard HTTPS origins, trailing slash on APP_ORIGIN, and secrets accidentally placed in vars.
+- Migration validation checks 18 required tables, 21 seeded platform IDs, key columns, and required indexes.
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
 - [x] Five-minute outbox scheduler regression tests cover successful dispatch and queue-send failure accounting without losing pending jobs.
-
 - [x] Responsive warm-light Uvids workspace and PWA shell.
 - [x] Private admin console at `/admin.html`; bearer token is not persisted and is cleared on page exit.
 - [x] Worker API foundation with internal-only bearer auth and exact-origin CORS.
@@ -60,6 +61,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48553387702` successful.
-- Last verified automated counts: 58 Worker tests, 18 engine tests (including scheduled outbox dispatch, bounded output stream, and authenticated HTTP endpoint checks), Wrangler template validation, Compose validation, and successful Docker image build.
-- Next coding focus: complete infrastructure-dependent end-to-end tests once D1, Queue, R2, and the isolated engine are provisioned; add actual eligible provider only after its terms and technical behavior are reviewed.
+- Latest code validation: CI run `48554652177` successful.
+- Last verified automated counts: 58 Worker tests, 18 engine tests, 18 required migration tables, and 21 seeded platform IDs; Wrangler template/preflight, Compose validation, and Docker image build passed.
+- Next milestone is infrastructure-backed end-to-end verification; this requires real Cloudflare resources and a protected engine host. No production deployment or paid resource has been created.
