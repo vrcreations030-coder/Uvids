@@ -1,11 +1,11 @@
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-10
+Last updated: 2026-12-10 (latest security hardening)
 
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48554652177` — successful.
+- Latest verified CI runs: `48555997418` and `48556009035` — both successful after private-network engine URL hardening.
 - Automated validation: 58/58 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template and production deployment preflight self-test passed; workspace/admin frontend scripts passed syntax checks; 18/18 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
 - Deployment preflight now rejects zero UUIDs for D1, missing Queue/DLQ bindings, incomplete retry policy, non-standard HTTPS origins, trailing slash on APP_ORIGIN, and secrets accidentally placed in vars.
 - Migration validation checks 18 required tables, 21 seeded platform IDs, key columns, and required indexes.
@@ -61,6 +61,7 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48554652177` successful.
+- Latest code validation: CI runs `48555997418` and `48556009035` successful.
 - Last verified automated counts: 58 Worker tests, 18 engine tests, 18 required migration tables, and 21 seeded platform IDs; Wrangler template/preflight, Compose validation, and Docker image build passed.
+- Latest security fix: private/loopback engine destination rejection, covered by Worker regression tests; latest CI runs `48555997418` and `48556009035` both passed.
 - Next milestone is infrastructure-backed end-to-end verification; this requires real Cloudflare resources and a protected engine host. No production deployment or paid resource has been created.
