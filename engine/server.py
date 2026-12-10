@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import hmac
+import math
 import os
 import re
 import shutil
@@ -25,6 +26,7 @@ ALLOWED_DOMAINS = tuple(
 )
 MAX_BYTES = int(os.environ.get("UVIDS_MAX_REQUEST_BYTES", "8192"))
 MAX_FILE_BYTES = int(os.environ.get("UVIDS_MAX_FILE_BYTES", str(1024 * 1024 * 1024)))
+MAX_INSPECT_OUTPUT_BYTES = 2 * 1024 * 1024
 TIMEOUT_SECONDS = int(os.environ.get("UVIDS_DOWNLOAD_TIMEOUT", "900"))
 OUTPUT_ROOT = Path(os.environ.get("UVIDS_OUTPUT_DIR", "/tmp/uvids-media")).resolve()
 OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
@@ -75,6 +77,41 @@ def validate_request(data: object, operation: str) -> tuple[dict | None, str | N
     if not isinstance(fmt, str) or fmt not in FORMATS:
         return None, "unsupported_format"
     return {"url": url, "format": fmt}, None
+
+
+def sanitize_inspection_info(info: object) -> dict:
+    if not isinstance(info, dict):
+        raise ValueError("invalid_provider_response")
+    title = info.get("title")
+    extractor = info.get("extractor_key")
+    duration = info.get("duration")
+    if not isinstance(title, str):
+        title = None
+    else:
+        title = title[:500]
+    if not isinstance(extractor, str):
+        extractor = None
+    else:
+        extractor = extractor[:120]
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration < 0:
+        duration = None
+    formats = []
+    raw_formats = info.get("formats")
+    if isinstance(raw_formats, list):
+        for item in raw_formats[:100]:
+            if not isinstance(item, dict):
+                continue
+            format_id = item.get("format_id")
+            ext = item.get("ext")
+            height = item.get("height")
+            filesize = item.get("filesize")
+            formats.append({
+                "formatId": format_id[:80] if isinstance(format_id, str) else None,
+                "ext": ext[:12] if isinstance(ext, str) else None,
+                "height": height if isinstance(height, int) and not isinstance(height, bool) and 0 <= height <= 10000 else None,
+                "filesize": filesize if isinstance(filesize, int) and not isinstance(filesize, bool) and 0 <= filesize <= MAX_FILE_BYTES else None
+            })
+    return {"title": title, "extractor": extractor, "durationSeconds": duration, "formats": formats, "downloadStarted": False}
 
 
 def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
@@ -158,20 +195,16 @@ class Handler(BaseHTTPRequestHandler):
             if result.returncode != 0:
                 self._json(422, {"error": "provider_inspection_failed", "detail": result.stderr[-1200:]})
                 return
+            if len(result.stdout.encode("utf-8")) > MAX_INSPECT_OUTPUT_BYTES:
+                self._json(502, {"error": "provider_metadata_too_large"})
+                return
             try:
                 info = json.loads(result.stdout)
-            except json.JSONDecodeError:
+                payload = sanitize_inspection_info(info)
+            except (json.JSONDecodeError, ValueError):
                 self._json(502, {"error": "invalid_provider_response"})
                 return
-            self._json(200, {
-                "title": info.get("title"),
-                "extractor": info.get("extractor_key"),
-                "durationSeconds": info.get("duration"),
-                "formats": [{"formatId": item.get("format_id"), "ext": item.get("ext"),
-                             "height": item.get("height"), "filesize": item.get("filesize")}
-                            for item in info.get("formats", [])[:100]],
-                "downloadStarted": False
-            })
+            self._json(200, payload)
             return
 
         job_id = str(uuid.uuid4())
