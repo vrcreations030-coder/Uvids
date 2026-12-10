@@ -74,7 +74,13 @@ test("operations summary reports configured media readiness consistently", async
       return {
         bind() { return this; },
         async all() { return { results: [] }; },
-        async first() { return sql.includes("COUNT(DISTINCT p.id)") ? { total: 1 } : null; }
+        async first() {
+          if (sql.includes("COUNT(DISTINCT p.id)")) {
+            assert.ok(sql.includes("p.last_health_at >= datetime('now', '-10 minutes')"));
+            return { total: 1 };
+          }
+          return null;
+        }
       };
     }
   };
@@ -227,6 +233,7 @@ test("provider route API returns only healthy, terms-reviewed exact capabilities
   assert.ok(sqlStatements[0].includes("JOIN platform_capabilities"));
   assert.ok(sqlStatements[0].includes("pc.status = 'eligible'"));
   assert.ok(sqlStatements[0].includes("pc.verified_at IS NOT NULL"));
+  assert.ok(sqlStatements[0].includes("p.last_health_at >= datetime('now', '-10 minutes')"));
   assert.equal(body.selected.id, "official-a");
   assert.deepEqual(body.failoverCandidates, []);
 });
