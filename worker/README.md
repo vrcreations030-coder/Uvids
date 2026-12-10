@@ -65,6 +65,7 @@ npm test
 node --check src/index.js
 python3 test/check_migrations.py
 python3 test/check_wrangler_config.py
+python3 test/deployment_preflight.py --self-test
 python3 test/check_frontend.py
 ```
 
