@@ -146,6 +146,24 @@ async function writeHourlyReport(env, scheduledTime) {
   return { stored: true, periodStart, periodEnd };
 }
 
+async function recordEngineHealth(env, healthy, latencyMs, httpStatus, errorCode) {
+  if (!env.DB) return;
+  try {
+    const provider = await env.DB.prepare("SELECT id, terms_reviewed_at FROM provider_registry WHERE adapter_key = 'uvids-isolated-engine'").first();
+    if (!provider) return;
+    const now = new Date().toISOString();
+    const providerHealthy = healthy && Boolean(provider.terms_reviewed_at);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE provider_registry SET status = ?, last_health_at = ?, updated_at = ? WHERE id = ?")
+        .bind(providerHealthy ? "healthy" : "degraded", now, now, provider.id),
+      env.DB.prepare("INSERT INTO provider_health_logs (id, provider_id, status, latency_ms, http_status, error_code, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), provider.id, providerHealthy ? "healthy" : "degraded", Math.max(0, Math.round(latencyMs)), httpStatus, errorCode || (providerHealthy ? null : "terms_review_missing"), now)
+    ]);
+  } catch {
+    // Health telemetry must not turn an otherwise safe health response into a crash.
+  }
+}
+
 async function selectEngineProvider(env, platformId, operation, format) {
   const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL WHERE c.platform_id = ? AND c.operation = ? AND c.access_mode = 'public_page' AND c.format = ?")
     .bind(platformId, operation, format).all();
@@ -424,34 +442,31 @@ export default {
     }
 
     if (path === "/api/v1/engine/health" && request.method === "GET") {
-      if (!env.MEDIA_ENGINE_URL) return json({ configured: false, connected: false, reason: "media_engine_url_missing" }, 200, headers);
+      if (!env.MEDIA_ENGINE_URL) {
+        await recordEngineHealth(env, false, 0, null, "engine_url_missing");
+        return json({ configured: false, connected: false, reason: "media_engine_url_missing" }, 200, headers);
+      }
       let engineUrl;
       try {
         engineUrl = new URL(env.MEDIA_ENGINE_URL);
         if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
       } catch {
+        await recordEngineHealth(env, false, 0, null, "invalid_engine_url");
         return json({ configured: true, connected: false, reason: "invalid_engine_url" }, 503, headers);
       }
+      const startedAt = Date.now();
       try {
-        const startedAt = Date.now();
         const response = await fetch(new URL("/health", engineUrl), { signal: AbortSignal.timeout(5000), headers: { "Accept": "application/json" } });
-        if (!response.ok) return json({ configured: true, connected: false, reason: "engine_unhealthy", upstreamStatus: response.status }, 502, headers);
+        if (!response.ok) {
+          await recordEngineHealth(env, false, Date.now() - startedAt, response.status, "engine_http_error");
+          return json({ configured: true, connected: false, reason: "engine_unhealthy", upstreamStatus: response.status }, 502, headers);
+        }
         const data = await response.json();
         const healthy = data.status === "ok" && data.executionEnabled === true;
-        if (env.DB) {
-          const provider = await env.DB.prepare("SELECT id, terms_reviewed_at FROM provider_registry WHERE adapter_key = 'uvids-isolated-engine'").first().catch(() => null);
-          if (provider) {
-            const now = new Date().toISOString();
-            await env.DB.batch([
-              env.DB.prepare("UPDATE provider_registry SET status = ?, last_health_at = ?, updated_at = ? WHERE id = ?")
-                .bind(healthy && provider.terms_reviewed_at ? "healthy" : "degraded", now, now, provider.id),
-              env.DB.prepare("INSERT INTO provider_health_logs (id, provider_id, status, latency_ms, http_status, error_code, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-                .bind(crypto.randomUUID(), provider.id, healthy ? "healthy" : "degraded", Date.now() - startedAt, response.status, healthy ? null : "engine_not_ready", now)
-            ]);
-          }
-        }
+        await recordEngineHealth(env, healthy, Date.now() - startedAt, response.status, healthy ? null : "engine_not_ready");
         return json({ configured: true, connected: healthy, engine: data }, 200, headers);
       } catch {
+        await recordEngineHealth(env, false, Date.now() - startedAt, null, "engine_unreachable");
         return json({ configured: true, connected: false, reason: "engine_unreachable" }, 502, headers);
       }
     }
