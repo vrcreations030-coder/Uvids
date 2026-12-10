@@ -1,0 +1,26 @@
+name: Worker checks
+
+on:
+  push:
+    paths:
+      - "worker/**"
+      - ".github/workflows/worker-tests.yml"
+  pull_request:
+    paths:
+      - "worker/**"
+      - ".github/workflows/worker-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run unit tests
+        working-directory: worker
+        run: npm test
+      - name: Check Worker syntax
+        working-directory: worker
+        run: node --check src/index.js
