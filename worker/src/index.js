@@ -71,7 +71,34 @@ function unauthorized() {
   return json({ error: "unauthorized", message: "Valid internal API credentials are required." }, 401);
 }
 
+async function writeHourlyReport(env, scheduledTime) {
+  if (!env.DB) return { stored: false, reason: "database_not_configured" };
+  const instant = Number.isFinite(Number(scheduledTime)) ? new Date(Number(scheduledTime)) : new Date();
+  const start = new Date(instant);
+  start.setUTCMinutes(0, 0, 0);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const periodStart = start.toISOString();
+  const periodEnd = end.toISOString();
+  const generatedAt = new Date().toISOString();
+  const [jobs, tasks, providers, security] = await Promise.all([
+    env.DB.prepare("SELECT state, COUNT(*) AS total FROM media_jobs GROUP BY state").all(),
+    env.DB.prepare("SELECT state, COUNT(*) AS total FROM agent_tasks GROUP BY state").all(),
+    env.DB.prepare("SELECT status, COUNT(*) AS total FROM provider_registry GROUP BY status").all(),
+    env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= ? AND created_at < ? GROUP BY severity").bind(periodStart, periodEnd).all()
+  ]);
+  const report = { periodStart, periodEnd, generatedAt, jobs: jobs.results || [], agentTasks: tasks.results || [], providers: providers.results || [], securityEvents: security.results || [], agentsOperational: 0, mediaExecutionEnabled: false };
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO hourly_reports (id, period_start, period_end, report_json, generated_at) VALUES (?, ?, ?, ?, ?)").bind(crypto.randomUUID(), periodStart, periodEnd, JSON.stringify(report), generatedAt),
+    env.DB.prepare("INSERT INTO audit_logs (id, event_type, detail_json, created_at) VALUES (?, 'report.hourly_generated', ?, ?)").bind(crypto.randomUUID(), JSON.stringify({ periodStart, periodEnd }), generatedAt)
+  ]);
+  return { stored: true, periodStart, periodEnd };
+}
 export default {
+  async scheduled(controller, env, ctx) {
+    const report = writeHourlyReport(env, controller.scheduledTime);
+    if (ctx && typeof ctx.waitUntil === "function") return ctx.waitUntil(report);
+    return report;
+  },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
