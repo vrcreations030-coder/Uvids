@@ -166,7 +166,8 @@ export default {
         .bind(jobPath[1]).all();
       return json({ job, tasks: result.results || [], executionStarted: false }, 200, headers);
     }
-\n    if (path === "/api/v1/media/inspect" && request.method === "POST") {
+
+    if (path === "/api/v1/media/inspect" && request.method === "POST") {
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
       let body;
