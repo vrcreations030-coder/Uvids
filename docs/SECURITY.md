@@ -8,7 +8,8 @@
 - URL inspection accepts HTTPS only, rejects embedded URL credentials, and rejects known local, private, reserved, and metadata host literals.
 - URL inspection does not perform a network request, follow redirects, resolve DNS, or fetch a media URL.
 - Job creation requires an explicit public-media declaration. Processing tasks also require an explicit rights confirmation attestation.
-- Security Guardian is placed first in plans. Provider selection is restricted to exact capability matches, verified evidence, healthy status, and reviewed terms.
+- A separate deterministic Security Guardian module evaluates each request before the orchestrator creates a plan. Its veto cannot be overridden by the Master Commander; denied decisions are recorded in D1 when available.
+- Provider selection is restricted to exact capability matches, verified evidence, healthy status, and reviewed terms.
 - Provider failover candidates are drawn from the same exact capability tuple; failover is not a way around a platform restriction.
 - The public developer API is not enabled.
 
