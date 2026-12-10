@@ -5,8 +5,8 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48549883341` — successful.
-- Automated validation: 54/54 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 16/16 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
+- Latest verified CI run: `48550943898` — successful.
+- Automated validation: 56/56 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template validated; workspace/admin frontend scripts passed syntax checks; 16/16 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
@@ -53,6 +53,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48549883341` successful.
-- Last verified automated counts: 54 Worker tests, 16 engine tests (including bounded output stream and authenticated HTTP endpoint checks), Compose validation, and successful Docker image build.
+- Latest code validation: CI run `48550943898` successful.
+- Last verified automated counts: 56 Worker tests, 16 engine tests (including scheduled outbox dispatch, bounded output stream, and authenticated HTTP endpoint checks), Wrangler template validation, Compose validation, and successful Docker image build.
 - Next coding focus: complete infrastructure-dependent end-to-end tests once D1, Queue, R2, and the isolated engine are provisioned; add actual eligible provider only after its terms and technical behavior are reviewed.
