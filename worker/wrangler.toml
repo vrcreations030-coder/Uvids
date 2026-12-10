@@ -4,3 +4,10 @@ compatibility_date = "2026-12-10"
 
 # Set APP_ORIGIN as a deployment variable and ADMIN_API_TOKEN as a secret.
 # Do not commit real tokens or provider credentials.
+
+# Before enabling job persistence, create a D1 database and replace the placeholders:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "uvids-pro"
+# database_id = "YOUR_REAL_D1_DATABASE_ID"
+# migrations_dir = "migrations"
