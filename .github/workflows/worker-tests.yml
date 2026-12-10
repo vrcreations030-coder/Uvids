@@ -12,7 +12,11 @@ on:
       - "favicon.svg"
       - "_headers"
       - ".github/workflows/worker-tests.yml"
+      - ".github/workflows/deploy-pages.yml"
+      - "worker/test/check_pages_deploy_workflow.py"
       - ".github/workflows/deploy-worker.yml"
+      - ".github/workflows/deploy-pages.yml"
+      - "worker/test/check_pages_deploy_workflow.py"
       - "worker/test/check_deploy_workflow.py"
   pull_request:
     paths:
@@ -46,8 +50,10 @@ jobs:
         run: python3 worker/test/check_wrangler_config.py
       - name: Test production deployment preflight
         run: python3 worker/test/deployment_preflight.py --self-test
-      - name: Validate guarded manual deployment workflow
+      - name: Validate guarded manual Worker deployment workflow
         run: python3 worker/test/check_deploy_workflow.py
+      - name: Validate guarded manual Pages deployment workflow
+        run: python3 worker/test/check_pages_deploy_workflow.py
       - name: Check frontend JavaScript syntax
         run: python3 worker/test/check_frontend.py
       - name: Validate isolated engine Compose configuration
