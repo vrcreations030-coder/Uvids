@@ -606,13 +606,8 @@ export default {
       }
       const platform = platformFor(target.hostname);
       if (!platform) return json({ error: "platform_not_catalogued" }, 422, headers);
-      let engineUrl;
-      try {
-        engineUrl = new URL(env.MEDIA_ENGINE_URL);
-        if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
-      } catch {
-        return json({ error: "invalid_engine_configuration" }, 503, headers);
-      }
+      const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+      if (!engineUrl) return json({ error: "invalid_engine_configuration" }, 503, headers);
       const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id WHERE c.platform_id = ? AND c.operation = 'inspect' AND c.access_mode = 'public_page' AND c.format = 'metadata'")
         .bind(platform.id).all();
       const rows = result.results || [];
