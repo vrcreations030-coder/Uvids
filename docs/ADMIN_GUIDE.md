@@ -44,14 +44,15 @@ npx wrangler d1 migrations apply uvids-pro --remote
 
 ## 2. Worker secrets and variables
 
-Set secrets from `worker/`:
+Set the admin secret from `worker/`:
 
 ```sh
 npx wrangler secret put ADMIN_API_TOKEN
-npx wrangler secret put MEDIA_ENGINE_TOKEN
 ```
 
-Set `APP_ORIGIN` to the exact HTTPS origin serving the frontend (no path, no trailing slash), and `MEDIA_ENGINE_URL` to the HTTPS URL of the privately protected engine service. These are Worker variables; do not put secrets in HTML, Git, or public build variables.
+Set `MEDIA_ENGINE_TOKEN` only in the second deployment stage, after the isolated engine host, protected HTTPS ingress, and outbound egress firewall are ready. The first Worker deployment may omit `MEDIA_ENGINE_URL`; media execution then remains disabled by design.
+
+Set `APP_ORIGIN` to the exact HTTPS origin serving the frontend (no path, no trailing slash). `MEDIA_ENGINE_URL` can be omitted for the first API-only deployment; add it only when the privately protected engine service is live. These are Worker variables; do not put secrets in HTML, Git, or public build variables.
 
 The API allows browser CORS only for the exact `APP_ORIGIN`. The internal API remains bearer-token protected. Do not enable public developer API access.
 
