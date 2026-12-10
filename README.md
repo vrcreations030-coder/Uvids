@@ -46,29 +46,30 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - [Isolated media engine](engine/README.md)
 
 ## Current repository status
-- Responsive installable PWA frontend is committed, including an honest API health indicator and static offline shell.
-- Cloudflare Worker API foundation is committed: health, a 21-platform recognition catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
-- Internal job create/status routes and a D1 migration for jobs, agent tasks, and audit logs are committed.
-- GitHub Actions validates 34 automated tests, Worker/frontend JavaScript syntax, the PWA manifest, and SQLite execution of all D1 migrations.
-- D1 migrations define job, agent, platform, provider, capability, security, cost, retention, and report records. The recognized 21-platform catalog is seeded as catalogued only; no platform adapter is thereby approved.
-- An isolated Docker media engine using yt-dlp and FFmpeg is committed with domain allowlisting, rights attestation, no-cookie/no-netrc execution, output limits, and validation tests. It is not deployed or connected to the Worker. The provider router only selects eligible routes; it does not call a provider.
-- A scheduled hourly aggregate report handler and queued-job cancellation are implemented in code.
-- D1 binding, queue consumer, real agent execution, reviewed provider capability rows, media engine deployment/connection, storage, and production deployment are not yet configured or operational.
+- Responsive installable PWA workspace is committed, with an honest API status indicator and offline shell.
+- Private admin console at `/admin.html` supports internal connection, job creation/status, provider routing checks, capability attestations, and engine health.
+- Worker source includes internal auth, exact-origin CORS, Security Guardian policy checks, 21-platform recognition, durable D1 job lifecycle, idempotency, queue dispatch/consumer, agent activity logging, and private R2 output delivery/expiry cleanup.
+- Provider routing requires both platform and provider capability records, verification timestamps, healthy provider status, and reviewed terms. No provider/platform is automatically marked eligible.
+- Isolated Docker engine source uses yt-dlp + FFmpeg, no cookies/netrc, HTTPS and domain checks, DNS public-address validation, rights confirmation, fixed formats, output/time limits, and loopback-only host port binding.
+- Deterministic hourly operations reports and an internal Secretary report endpoint are implemented in source.
+- Latest verified CI run `48539106505`: 42/42 Worker tests, 7/7 engine validation tests, Worker syntax, all D1 migrations, workspace/admin frontend syntax, service worker syntax, and PWA manifest checks passed.
+- CI validates repository code only. Cloudflare resources, secrets, protected engine hosting, network egress firewall, provider capability reviews, and production deployment are not configured yet.
+- Current queue execution supports only metadata inspection and download. Transcript, creator-pack, and visual AI tasks are not connected; the ten agent roles are not independent LLM agents.
+- Public anonymous job submission and public developer API remain disabled; initial access is internal/admin only.
 
 ### Internal API routes
-- `GET /api/v1/health` — public, non-sensitive health check.
-- `GET /api/v1/agents` and `GET /api/v1/platforms` — internal bearer token.
-- `POST /api/v1/orchestrator/plan` — internal bearer token; creates a plan only.
-- `POST /api/v1/jobs`, `GET /api/v1/jobs/:id`, and `POST /api/v1/jobs/:id/cancel` — internal bearer token and configured D1 binding required. Queued jobs can be cancelled; jobs are not executed yet.
-- `POST /api/v1/providers/route` — internal bearer token and D1 binding required; selects only a provider with exact verified capability, healthy status, and reviewed terms.
-- `GET /api/v1/ops/summary` — internal bearer token and D1 binding required; aggregate operations counts only.
-- `GET /api/v1/reports/hourly/latest` — internal bearer token and D1 binding required; reads the latest scheduled Secretary report.
-- `GET /api/v1/engine/health` — internal bearer token; checks only the server-configured HTTPS engine endpoint and never starts a download.
-- `POST /api/v1/admin/provider-capabilities` — internal-only human attestation for one exact platform/operation/format with HTTPS evidence; not an automated legal review.
-- `POST /api/v1/media/engine/inspect` — internal bearer token, D1, engine config, and an exact verified provider capability required; metadata inspection only, no download.
-- Hourly Cron Trigger — stores a deterministic operations snapshot in `hourly_reports` when D1 is configured; this is not an AI agent or notification service.
+- `GET /api/v1/health` — public, non-sensitive configuration and eligible-provider summary.
+- `GET /api/v1/agents`, `GET /api/v1/platforms` — internal bearer token.
+- `POST /api/v1/orchestrator/plan` — internal bearer token; policy-gated plan only.
+- `POST /api/v1/jobs`, `GET /api/v1/jobs/:id`, `POST /api/v1/jobs/:id/cancel` — internal bearer token and D1; create, read, and cancel queued jobs.
+- `GET /api/v1/jobs/:id/download` — internal bearer token; proxies private R2 output while unexpired.
+- `POST /api/v1/providers/route` — internal exact-capability routing check.
+- `POST /api/v1/admin/provider-capabilities` — internal human attestation for one exact platform/operation/format with HTTPS evidence.
+- `GET /api/v1/engine/health` — internal engine reachability check and provider health record.
+- `POST /api/v1/media/engine/inspect` — capability-gated metadata inspection only.
+- `GET /api/v1/ops/summary`, `GET /api/v1/reports/hourly/latest` — internal operational summaries.
 
-The platform catalog recognizes domains only; it does not mean those sites have connected or permitted download adapters. The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
+The platform catalog recognizes domains only; it does not mean those sites have connected or permitted download adapters. The `publicMedia` request field and rights checkbox are attestations, not proof of legal rights or platform permission. Register a capability only after reviewing the exact platform/provider terms and technical evidence.
 
 ## Planned infrastructure
 Cloudflare Workers for edge/API control, D1 for relational state, Queues for background jobs, R2 for temporary outputs, Durable Objects where atomic coordination/rate limiting is needed, and dedicated compute for heavy media processing.
