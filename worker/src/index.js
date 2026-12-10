@@ -206,7 +206,8 @@ export default {
       ]);
       return json({ job: { id: jobId, state: "cancelled", updatedAt: now } }, 200, headers);
     }
-\n    if (jobPath && request.method === "GET") {
+
+    if (jobPath && request.method === "GET") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
       const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, created_at, updated_at FROM media_jobs WHERE id = ?")
         .bind(jobPath[1]).first();
