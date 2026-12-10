@@ -50,6 +50,18 @@ test("internal agent catalog labels every agent as planned", async () => {
   assert.ok(body.agents.every(agent => agent.status === "planned"));
 });
 
+test("direct metadata inspection rejects unsafe engine base URLs", async () => {
+  for (const mediaEngineUrl of ["https://engine.example:8443", "https://engine.example/internal/path"]) {
+    const response = await worker.fetch(new Request("https://api.example/api/v1/media/engine/inspect", {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ publicMedia: true, url: "https://youtube.com/watch?v=abc" })
+    }), { ...env, MEDIA_ENGINE_URL: mediaEngineUrl, MEDIA_ENGINE_TOKEN: "engine-secret" });
+    assert.equal(response.status, 503, mediaEngineUrl);
+    assert.equal((await response.json()).error, "invalid_engine_configuration");
+  }
+});
+
 test("URL inspection is syntax-only and never starts extraction", async () => {
   const response = await worker.fetch(new Request("https://api.example/api/v1/media/inspect", {
     method: "POST",
