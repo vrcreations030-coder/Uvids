@@ -256,6 +256,12 @@ async function setAgentTaskState(env, jobId, agentId, state, errorCode = null, d
   ]);
 }
 
+class RetryableEngineError extends Error {
+  constructor(code) { super(code); this.name = "RetryableEngineError"; this.code = code; }
+}
+
+const RETRYABLE_ENGINE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
 async function processMediaJob(jobId, env) {
   if (!env.DB || typeof jobId !== "string") return;
   const job = await env.DB.prepare("SELECT id, task_type, state, request_json FROM media_jobs WHERE id = ?").bind(jobId).first();
@@ -320,6 +326,7 @@ async function processMediaJob(jobId, env) {
     });
     if (!upstream.ok) {
       const detail = await upstream.text().catch(() => "");
+      if (RETRYABLE_ENGINE_STATUSES.has(upstream.status)) throw new RetryableEngineError("engine_http_" + upstream.status);
       const code = "engine_" + upstream.status + (detail ? "_rejected" : "");
       if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "failed", code);
       await finishJob(env, jobId, "failed", code);
@@ -359,7 +366,10 @@ async function processMediaJob(jobId, env) {
       await setAgentTaskState(env, jobId, "media-processing", "succeeded", null, { outputVerified: true });
     }
     await finishJob(env, jobId, "succeeded");
-  } catch {
+  } catch (error) {
+    if (error instanceof RetryableEngineError || error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw error instanceof RetryableEngineError ? error : new RetryableEngineError("engine_timeout");
+    }
     if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "failed", "engine_or_storage_error");
     await finishJob(env, jobId, "failed", "engine_or_storage_error");
   }
@@ -422,7 +432,26 @@ export default {
       try {
         await processMediaJob(message.body && message.body.jobId, env);
         message.ack();
-      } catch {
+      } catch (error) {
+        if (error instanceof RetryableEngineError && env.DB) {
+          const attempts = Number(message.attempts) || 1;
+          if (attempts <= 3) {
+            const now = new Date().toISOString();
+            await env.DB.batch([
+              env.DB.prepare("UPDATE media_jobs SET state = 'queued', error_code = ?, updated_at = ? WHERE id = ? AND state = 'running'")
+                .bind(error.code, now, message.body && message.body.jobId),
+              env.DB.prepare("UPDATE agent_tasks SET state = 'queued', error_code = ?, updated_at = ? WHERE job_id = ? AND state = 'running'")
+                .bind(error.code, now, message.body && message.body.jobId),
+              env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, 'job.retry_scheduled', ?, ?, ?)")
+                .bind(crypto.randomUUID(), message.body && message.body.jobId, JSON.stringify({ attempt: attempts, errorCode: error.code }), now)
+            ]);
+            message.retry();
+            continue;
+          }
+          await finishJob(env, message.body && message.body.jobId, "failed", "engine_retry_exhausted");
+          message.ack();
+          continue;
+        }
         message.retry();
       }
     }
