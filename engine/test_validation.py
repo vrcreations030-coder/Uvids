@@ -48,6 +48,8 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(len(payload["title"]), 500)
         self.assertEqual(len(payload["extractor"]), 120)
         self.assertIsNone(payload["durationSeconds"])
+        huge_duration = engine.sanitize_inspection_info({"duration": 10 ** 10000})
+        self.assertIsNone(huge_duration["durationSeconds"])
         self.assertEqual(len(payload["formats"]), 100)
         self.assertEqual(len(payload["formats"][0]["formatId"]), 80)
         self.assertEqual(len(payload["formats"][0]["ext"]), 12)
