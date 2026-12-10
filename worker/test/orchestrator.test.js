@@ -15,7 +15,7 @@ test("denies requests seeking DRM or access-control circumvention", () => {
 });
 
 test("creates a plan but does not execute agents", () => {
-  const result = createPlan({ task: "creator_pack", publicMedia: true, description: "create a summary from my permitted public clip" });
+  const result = createPlan({ task: "creator_pack", publicMedia: true, rightsConfirmed: true, description: "create a summary from my permitted public clip" });
   assert.equal(result.accepted, true);
   assert.equal(result.state, "planned");
   assert.equal(result.executionStarted, false);
@@ -28,4 +28,15 @@ test("rejects unknown task types", () => {
   const result = createPlan({ task: "magic", publicMedia: true });
   assert.equal(result.accepted, false);
   assert.equal(result.policy.code, "unsupported_task");
+});
+
+test("requires rights confirmation before processing or downloading media", () => {
+  const result = evaluatePolicy({ task: "download", publicMedia: true, description: "permitted public clip" });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "rights_confirmation_required");
+});
+
+test("allows processing only when rights are explicitly confirmed", () => {
+  const result = evaluatePolicy({ task: "transcribe", publicMedia: true, rightsConfirmed: true });
+  assert.equal(result.allowed, true);
 });
