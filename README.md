@@ -60,6 +60,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - `GET /api/v1/ops/summary` — internal bearer token and D1 binding required; aggregate operations counts only.
 - `GET /api/v1/reports/hourly/latest` — internal bearer token and D1 binding required; reads the latest scheduled Secretary report.
 - `GET /api/v1/engine/health` — internal bearer token; checks only the server-configured HTTPS engine endpoint and never starts a download.
+- `POST /api/v1/media/engine/inspect` — internal bearer token, D1, engine config, and an exact verified provider capability required; metadata inspection only, no download.
 - Hourly Cron Trigger — stores a deterministic operations snapshot in `hourly_reports` when D1 is configured; this is not an AI agent or notification service.
 
 The platform catalog recognizes domains only; it does not mean those sites have connected or permitted download adapters. The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
