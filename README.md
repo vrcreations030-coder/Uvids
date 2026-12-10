@@ -52,8 +52,8 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - Provider routing requires both platform and provider capability records, verification timestamps, healthy provider status, and reviewed terms. No provider/platform is automatically marked eligible.
 - Isolated Docker engine source uses yt-dlp + FFmpeg, no cookies/netrc, HTTPS and domain checks, DNS public-address validation, rights confirmation, fixed formats, bounded/sanitized inspection metadata, output/time limits, and loopback-only host port binding. Worker engine URLs are restricted to a clean standard-port HTTPS origin.
 - Deterministic hourly operations reports and an internal Secretary report endpoint are implemented in source.
-- Latest verified CI run `48553387702`: 58/58 Worker tests and 18/18 isolated engine tests passed; Wrangler template, production deployment preflight self-test, frontend syntax, D1 migrations, Compose validation, and Docker image build also passed.
-- `worker/test/deployment_preflight.py` checks a populated Wrangler config before deployment; it cannot confirm Cloudflare resource existence.
+- Latest verified CI run `48554652177`: 58/58 Worker tests and 18/18 isolated engine tests passed; migration validation (18 required tables/21 platform IDs), Wrangler template and deployment preflight, frontend syntax, Compose validation, and Docker image build also passed.
+- Deployment preflight rejects zero D1 UUIDs, incomplete Queue/DLQ retry configuration, invalid origin values, and secret tokens placed in Wrangler vars.
 - CI validates repository code only; it does not prove a live Cloudflare deployment or end-to-end media download. Cloudflare resources, secrets, protected engine hosting, network egress firewall, provider capability reviews, and production deployment are not configured yet.
 - Current queue execution supports only metadata inspection and download. Transcript, creator-pack, and visual AI tasks are not connected; the ten agent roles are not independent LLM agents.
 - Public anonymous job submission and public developer API remain disabled; initial access is internal/admin only.
