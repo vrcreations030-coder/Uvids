@@ -15,7 +15,6 @@ def main() -> None:
         "secrets.CLOUDFLARE_API_TOKEN",
         "secrets.CLOUDFLARE_ACCOUNT_ID",
         "vars.CLOUDFLARE_PAGES_PROJECT_NAME",
-        "mkdir -p dist",
         "cp index.html admin.html favicon.svg manifest.webmanifest sw.js _headers dist/",
         "wrangler@4 pages deploy dist",
         "--project-name",
