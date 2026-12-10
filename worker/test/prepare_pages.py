@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Build a static-only Cloudflare Pages artifact with a validated Worker origin."""
+from __future__ import annotations
+
+import os
+import pathlib
+import shutil
+import sys
+from urllib.parse import urlsplit
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+FILES = ("index.html", "admin.html", "favicon.svg", "manifest.webmanifest", "sw.js", "_headers")
+
+
+def build(destination: pathlib.Path, api_origin: str) -> None:
+    parsed = urlsplit(api_origin)
+    try:
+        port = parsed.port
+    except ValueError as error:
+        raise ValueError("UVIDS_API_BASE contains an invalid port.") from error
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("UVIDS_API_BASE must be a clean HTTPS Worker origin without credentials, custom port, path, query, or fragment.")
+    origin = f"https://{parsed.hostname}"
+    if parsed.port == 443:
+        origin += ":443"
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        shutil.copy2(ROOT / name, destination / name)
+    index = destination / "index.html"
+    source = index.read_text(encoding="utf-8")
+    marker = 'data-api-base=""'
+    if source.count(marker) != 1:
+        raise ValueError("Expected exactly one empty data-api-base attribute in index.html.")
+    index.write_text(source.replace(marker, f'data-api-base="{origin}"', 1), encoding="utf-8")
+
+
+def self_test() -> None:
+    import tempfile
+    with tempfile.TemporaryDirectory() as temp:
+        out = pathlib.Path(temp) / "dist"
+        build(out, "https://uvids-api.example.workers.dev")
+        assert 'data-api-base="https://uvids-api.example.workers.dev"' in (out / "index.html").read_text()
+        assert set(p.name for p in out.iterdir()) == set(FILES)
+    for invalid in ("http://worker.example", "https://worker.example/path", "https://user:pass@worker.example", "https://worker.example:8443"):
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                build(pathlib.Path(temp) / "dist", invalid)
+        except ValueError:
+            continue
+        raise AssertionError(f"Accepted invalid API origin: {invalid}")
+    print("Static Pages artifact self-test passed.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+        self_test()
+    elif len(sys.argv) == 2:
+        try:
+            build(pathlib.Path(sys.argv[1]), os.environ.get("UVIDS_API_BASE", ""))
+        except (OSError, ValueError) as error:
+            raise SystemExit(str(error))
+        print(f"Static Pages artifact prepared in {sys.argv[1]}.")
+    else:
+        raise SystemExit("Usage: prepare_pages.py <destination> | --self-test")
