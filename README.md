@@ -32,14 +32,28 @@ A public-media workflow and creator intelligence platform by BASARI INFOTECH.
 
 Agents are not considered operational until their tools, permissions, telemetry, and tests are implemented.
 
-## Status
-This repository was initially empty. The first commit establishes the project baseline. The current frontend is a UI foundation; it does not claim that a media extraction backend or provider integrations are connected.
+## Current repository status
+- Responsive frontend foundation is committed.
+- Cloudflare Worker API foundation is committed: health, internal agent/platform catalog, URL inspection, and orchestrator planning.
+- Internal job create/status routes and a D1 migration for jobs, agent tasks, and audit logs are committed.
+- Initial orchestrator policy tests are committed; GitHub Actions now runs tests and syntax checks.
+- D1 binding, queue consumer, real agent execution, media providers, FFmpeg processing, storage, and deployment are not yet configured or operational.
+
+### Internal API routes
+- `GET /api/v1/health` — public, non-sensitive health check.
+- `GET /api/v1/agents` and `GET /api/v1/platforms` — internal bearer token.
+- `POST /api/v1/orchestrator/plan` — internal bearer token; creates a plan only.
+- `POST /api/v1/jobs` and `GET /api/v1/jobs/:id` — internal bearer token and configured D1 binding required. Jobs are persisted as queued/planned; they are not executed yet.
+
+The `publicMedia` request field is an initial declaration, not proof of rights or platform permission. A future provider adapter must verify eligibility before attempting extraction.
 
 ## Planned infrastructure
 Cloudflare Workers for edge/API control, D1 for relational state, Queues for background jobs, R2 for temporary outputs, Durable Objects where atomic coordination/rate limiting is needed, and dedicated compute for heavy media processing.
 
 ## Development
-The first milestone is a dependency-free responsive frontend. Backend infrastructure and provider credentials will be added in later milestones after implementation and verification.
+Run the Worker unit tests from the `worker` directory with `npm test`. GitHub Actions also runs `npm test` and `node --check src/index.js` on Worker changes.
+
+To enable D1 persistence, create a D1 database in the Cloudflare account, add its real ID to the `DB` binding in `worker/wrangler.toml`, then apply migrations with Wrangler. Do not commit API tokens or provider credentials.
 
 ## Security
 Report security issues privately to the repository owner. Do not publish secrets, API keys, session cookies, or private media URLs in issues.
