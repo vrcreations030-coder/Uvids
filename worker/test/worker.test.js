@@ -152,3 +152,12 @@ test("Security Guardian veto is audited without storing request text", async () 
   assert.match(writes[0].sql, /INSERT INTO security_events/);
   assert.equal(writes[0].args[2].includes("bypass DRM"), false);
 });
+
+test("expanded platform catalog is recognition-only until adapters are connected", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/platforms", { headers: auth }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.platforms.length >= 22);
+  assert.equal(body.connectedAdapters, 0);
+  assert.ok(body.platforms.every(platform => platform.status === "adapter-not-connected"));
+});
