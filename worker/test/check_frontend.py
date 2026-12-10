@@ -24,4 +24,23 @@ manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"
 if manifest.get("display") != "standalone" or not manifest.get("icons"):
     raise SystemExit("PWA manifest is missing install metadata or icons")
 
-print(f"Frontend checks passed: {total_scripts} inline script block(s) across workspace/admin, service worker syntax, and PWA manifest.")
+headers_file = root / "_headers"
+headers = headers_file.read_text(encoding="utf-8")
+for directive in (
+    "X-Content-Type-Options: nosniff",
+    "Referrer-Policy: strict-origin-when-cross-origin",
+    "Permissions-Policy:",
+    "Strict-Transport-Security:",
+    "Content-Security-Policy:",
+    "default-src 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "worker-src 'self'",
+    "/admin.html",
+    "Cache-Control: no-store",
+    "X-Robots-Tag: noindex, nofollow, noarchive",
+):
+    if directive not in headers:
+        raise SystemExit(f"Static security headers are missing: {directive}")
+
+print(f"Frontend and static security-header checks passed: {total_scripts} inline script block(s) across workspace/admin, service worker syntax, and PWA manifest.")
