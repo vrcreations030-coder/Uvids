@@ -63,3 +63,16 @@ Do not announce production readiness until all items are completed and tested:
 ## Current limitations
 
 The current repository has a static installable shell, Worker API foundation, D1 migrations, deterministic planning, persistent-job routes, provider eligibility selection, and an hourly aggregate report handler. It does not yet have an active D1 binding, deployed Worker, queue consumer, connected media provider, extraction engine, FFmpeg service, or production credentials. No real media is downloaded by the current build.
+
+## 6. Dedicated media compute (optional, not enabled)
+
+A real downloader/converter needs a Linux compute environment for the approved extraction adapter and FFmpeg. Cloudflare Workers alone are not that environment.
+
+Cloudflare Containers are available only on the Workers Paid plan. Cloudflare documents a minimum $5 USD/month Workers Paid subscription, with container CPU, memory, disk, and network egress usage billed according to the current pricing schedule. The first container deployment also builds and pushes a Docker image; Cloudflare's getting-started guide requires Docker to be available to the deploy environment.
+
+Official references:
+- [Cloudflare Containers availability and overview](https://developers.cloudflare.com/containers/)
+- [Cloudflare Workers and Containers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+- [Cloudflare Containers deployment prerequisites](https://developers.cloudflare.com/containers/get-started/)
+
+Do not enable this route or incur paid usage without the account owner's explicit approval. If the project must remain at zero hosting cost, keep media execution disabled; a free sleeping container host is not a reliable substitute for production media processing.
