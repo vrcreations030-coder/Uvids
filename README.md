@@ -55,6 +55,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 - Latest verified CI runs `48555997418` and `48556009035` (both successful): 58/58 Worker tests and 18/18 isolated engine tests passed; migration validation (18 required tables/21 platform IDs), Wrangler template and deployment preflight, frontend syntax, Compose validation, and Docker image build also passed.
 - Deployment preflight rejects zero D1 UUIDs, incomplete Queue/DLQ retry configuration, invalid origin values, and secret tokens placed in Wrangler vars. Worker engine-origin validation also rejects localhost, loopback, and private IPv4/IPv6 destinations.
 - CI validates repository code only; it does not prove a live Cloudflare deployment or end-to-end media download. Cloudflare resources, secrets, protected engine hosting, network egress firewall, provider capability reviews, and production deployment are not configured yet.
+- A guarded manual Cloudflare Worker deployment workflow is available in GitHub Actions; it requires the exact `DEPLOY` confirmation, a populated Wrangler config, and Cloudflare account secrets. It applies D1 migrations before deploying and never runs on ordinary pushes.
 - Current queue execution supports only metadata inspection and download. Transcript, creator-pack, and visual AI tasks are not connected; the ten agent roles are not independent LLM agents.
 - Public anonymous job submission and public developer API remain disabled; initial access is internal/admin only.
 
