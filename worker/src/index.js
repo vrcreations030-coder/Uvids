@@ -745,7 +745,7 @@ export default {
 
     if (jobPath && request.method === "GET") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
-      const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, created_at, updated_at FROM media_jobs WHERE id = ?")
+      const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, error_code, created_at, updated_at FROM media_jobs WHERE id = ?")
         .bind(jobPath[1]).first();
       if (!job) return json({ error: "job_not_found" }, 404, headers);
       const [tasks, output, result, activity] = await Promise.all([
