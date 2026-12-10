@@ -150,7 +150,7 @@ async function getMediaReadiness(env) {
   let mediaProvidersConnected = 0;
   if (env.DB) {
     try {
-      const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
+      const row = await env.DB.prepare("SELECT COUNT(DISTINCT p.id) AS total FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND p.last_health_at >= datetime('now', '-10 minutes') AND c.status = 'eligible' AND c.verified_at IS NOT NULL AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL").first();
       mediaProvidersConnected = Number(row && row.total) || 0;
     } catch {
       mediaProvidersConnected = 0;
@@ -186,8 +186,34 @@ async function recordEngineHealth(env, healthy, latencyMs, httpStatus, errorCode
   }
 }
 
+async function checkEngineHealth(env) {
+  if (!env.DB || !env.MEDIA_ENGINE_URL) return { checked: false, reason: "engine_not_configured" };
+  let engineUrl;
+  try {
+    engineUrl = new URL(env.MEDIA_ENGINE_URL);
+    if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
+  } catch {
+    await recordEngineHealth(env, false, 0, null, "invalid_engine_url");
+    return { checked: true, healthy: false, reason: "invalid_engine_url" };
+  }
+  const startedAt = Date.now();
+  try {
+    const response = await fetch(new URL("/health", engineUrl), {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(5000)
+    });
+    const data = response.ok ? await response.json() : null;
+    const healthy = Boolean(response.ok && data && data.status === "ok" && data.executionEnabled === true);
+    await recordEngineHealth(env, healthy, Date.now() - startedAt, response.status, healthy ? null : "engine_not_ready");
+    return { checked: true, healthy, status: response.status };
+  } catch {
+    await recordEngineHealth(env, false, Date.now() - startedAt, null, "engine_unreachable");
+    return { checked: true, healthy: false, reason: "engine_unreachable" };
+  }
+}
+
 async function selectEngineProvider(env, platformId, operation, format) {
-  const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL WHERE c.platform_id = ? AND c.operation = ? AND c.access_mode = 'public_page' AND c.format = ?")
+  const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND h.checked_at >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL WHERE p.status = 'healthy' AND p.terms_reviewed_at IS NOT NULL AND p.last_health_at >= datetime('now', '-10 minutes') AND c.platform_id = ? AND c.operation = ? AND c.access_mode = 'public_page' AND c.format = ?")
     .bind(platformId, operation, format).all();
   const rows = result.results || [];
   return selectEligibleProviders({
@@ -375,7 +401,7 @@ async function dispatchPendingJobs(env) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    const tasks = [dispatchPendingJobs(env), cleanupExpiredOutputs(env)];
+    const tasks = [dispatchPendingJobs(env), cleanupExpiredOutputs(env), checkEngineHealth(env)];
     if (controller.cron === "0 * * * *") tasks.push(writeHourlyReport(env, controller.scheduledTime));
     const work = Promise.allSettled(tasks);
     if (ctx && typeof ctx.waitUntil === "function") return ctx.waitUntil(work);
