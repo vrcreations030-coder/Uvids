@@ -26,7 +26,11 @@ Last updated: 2026-12-10
 - [x] Admin capability attestation endpoint and engine health recording.
 - [x] Admin hourly operations-report viewer and streaming file-save path where browser support exists.
 - [x] Five-minute engine health check; provider routing and readiness fail closed when the last health check is older than ten minutes, using SQLite-normalized ISO timestamp comparisons.
-- [x] Persist job-level error codes and expose them in the admin job detail; queue failure regression test added.\n- [x] Bounded retry handling for transient engine HTTP failures/timeouts, audit events for retry scheduling, and regression coverage for duplicate Queue delivery.\n- [x] Engine allowlist/DNS regression tests cover suffix-confusion and mixed public/private DNS answers; pull-request CI also runs isolated-engine tests.\n- [x] Worker independently validates media MIME type and Content-Length, caps bytes while streaming to private R2, verifies stored size, and deletes incomplete/invalid objects; output-guard regression tests added.\n- [x] Hardened isolated-engine Compose profile, safe environment template, local-secret ignore rules, and Docker build-context exclusions; CI validates Compose and builds the engine image.
+- [x] Persist job-level error codes and expose them in the admin job detail; queue failure regression test added.
+- [x] Bounded retry handling for transient engine HTTP failures/timeouts, audit events for retry scheduling, and regression coverage for duplicate Queue delivery.
+- [x] Engine allowlist/DNS regression tests cover suffix-confusion and mixed public/private DNS answers; pull-request CI also runs isolated-engine tests.
+- [x] Worker independently validates media MIME type and Content-Length, caps bytes while streaming to private R2, verifies stored size, and deletes incomplete/invalid objects; output-guard regression tests added.
+- [x] Hardened isolated-engine Compose profile, safe environment template, local-secret ignore rules, and Docker build-context exclusions; CI validates Compose and builds the engine image.
 - [x] Admin page marked noindex; deployment guide requires Cloudflare Access on the static admin route.
 - [x] Hourly deterministic operations report and CI workflow.
 - [x] Security, API, admin, and deployment documentation.
