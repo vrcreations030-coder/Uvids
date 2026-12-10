@@ -114,3 +114,14 @@ test("request body size is enforced even when Content-Length is absent", async (
   assert.equal(response.status, 413);
   assert.equal((await response.json()).error, "payload_too_large");
 });
+
+test("CORS allows only the exact configured studio origin", async () => {
+  const allowed = await worker.fetch(new Request("https://api.example/api/v1/health", {
+    headers: { Origin: "https://studio.example" }
+  }), env);
+  assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), "https://studio.example");
+  const denied = await worker.fetch(new Request("https://api.example/api/v1/health", {
+    headers: { Origin: "https://evil.example" }
+  }), env);
+  assert.equal(denied.headers.get("Access-Control-Allow-Origin"), null);
+});
