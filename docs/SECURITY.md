@@ -1,35 +1,39 @@
 # Security model and known gaps
 
-## Enforced in the current Worker foundation
+## Enforced in the current source
 
-- All non-health API routes require an internal bearer token stored as the Worker secret `ADMIN_API_TOKEN`.
-- CORS reflects only the exact configured `APP_ORIGIN`; other origins receive no allow-origin permission.
-- JSON request bodies are read as streams and capped per route before parsing.
-- URL inspection accepts HTTPS only, rejects embedded URL credentials, and rejects known local, private, reserved, and metadata host literals.
-- URL inspection does not perform a network request, follow redirects, resolve DNS, or fetch a media URL.
-- Job creation requires an explicit public-media declaration. Processing tasks also require an explicit rights confirmation attestation.
-- A separate deterministic Security Guardian module evaluates each request before the orchestrator creates a plan. Its veto cannot be overridden by the Master Commander; denied decisions are recorded in D1 when available.
-- Provider selection is restricted to exact capability matches, verified evidence, healthy status, and reviewed terms.
-- Provider failover candidates are drawn from the same exact capability tuple; failover is not a way around a platform restriction.
-- The public developer API is not enabled.
+- All routes except public health require the internal bearer token `ADMIN_API_TOKEN`.
+- CORS allows only the exact configured `APP_ORIGIN`.
+- JSON request bodies are streamed and capped before parsing.
+- The Worker validates HTTPS URL syntax, rejects embedded credentials and known private/reserved host literals, and does not directly fetch user-supplied media URLs.
+- The isolated engine enforces an administrator-maintained domain allowlist, resolves host DNS and rejects non-global addresses, accepts no cookies/netrc/local config, and limits request size, download time, and output size.
+- Download jobs require explicit user rights confirmation.
+- Security Guardian policy checks run before a plan is persisted; the Master Commander cannot override a deny.
+- Provider routing requires exact eligible platform and provider capability rows, verification timestamps, healthy provider status, and reviewed provider terms.
+- Failover candidates are restricted to the same exact capability tuple.
+- Job creation uses idempotency keys, a durable D1 outbox, atomic job claiming, and a Queue consumer.
+- Outputs are stored privately in R2 and delivered only through an authenticated Worker route; scheduled cleanup removes expired outputs.
+- Public developer API and anonymous job submission remain disabled.
 
-## Important limitations
+## Critical deployment requirements
 
-- A bearer token is a bootstrap internal credential, not a complete user identity, session, role, or audit system.
-- No global rate limiting or abuse detection is active yet.
-- The private-host check is a preflight guard for a syntax-only endpoint. It is not a sufficient SSRF defense for future outbound requests.
-- Before any server-side URL fetch, a provider adapter must use a strict host allowlist, resolve and validate all DNS answers, re-check every redirect target, reject private/reserved IPv4 and IPv6 ranges, defend against DNS rebinding, limit response size and time, and avoid forwarding credentials.
-- The rights confirmation field is user attestation only. It does not prove copyright ownership, consent, or platform permission.
-- Capability registry rows must be populated from real documentation and reviewed evidence; empty or unverified rows must not route to a provider.
-- D1 persistence, queue processing, provider adapters, extraction, FFmpeg, R2 retention, and production monitoring are not yet active.
+- The media engine is a separate container. Bind its host port to loopback, place it behind protected HTTPS ingress/Cloudflare Tunnel, and never expose port 8788 directly.
+- Host/network egress filtering is mandatory before production use. yt-dlp may follow redirects, manifests, and CDN hosts after initial URL validation; DNS may change between validation and connection. The egress layer must block private, loopback, link-local, reserved, and metadata ranges and permit only reviewed destinations.
+- Use narrow `UVIDS_ALLOWED_DOMAINS` entries. Do not use wildcard suffixes for broad platform families.
+- Keep `ADMIN_API_TOKEN` and `MEDIA_ENGINE_TOKEN` as secrets. Never put them in HTML, localStorage, Git, or public build variables.
+- The rights confirmation and admin capability checkboxes are attestations. They do not prove ownership, consent, platform permission, or legal status.
+- Admin capability registration records an evidence URL and human review statement; it does not automatically read or validate the linked policy.
+
+## Known gaps
+
+- Bootstrap bearer-token authentication is not full user sessions, RBAC, or per-user identity.
+- No global rate limiting, abuse detection, or per-user quotas are active.
+- Provider capability rows require manual review and registration; no platform is automatically eligible.
+- The current engine adapter supports only metadata inspection and download. Transcription, creator packs, and visual generation are not connected.
+- Agent stages are deterministic pipeline records, not independent LLM agents. Only stages that actually run are marked complete.
+- Engine reachability is checked by the internal health endpoint, not by the public health endpoint.
+- CI passing does not mean D1, Queues, R2, the media engine, or Cloudflare deployment have been configured.
 
 ## Non-negotiable execution rule
 
-Do not fetch, extract, transcode, store, or deliver a media asset unless the chosen provider is eligible for the exact platform and operation, the request is authorized, and the adapter's documented terms permit that operation. Do not bypass DRM, login walls, private-account controls, paywalls, or other access restrictions.
-
-
-## Isolated media engine safeguards and residual risk
-
-The optional `engine/` container requires an administrator-maintained domain allowlist, HTTPS URLs without embedded credentials, global DNS answers at validation time, explicit rights confirmation for downloads, fixed output-format choices, file-size/time limits, and no cookies, netrc, or local yt-dlp config. Its bearer token is compared with a constant-time function and access logs omit URL/query and authorization values.
-
-This does not fully solve SSRF: yt-dlp may follow redirects, manifests, and CDN hosts, and DNS may change between validation and connection. The container must remain private and be deployed with host/network egress filtering that blocks private, loopback, link-local, reserved, and metadata ranges and permits only reviewed destinations. Do not connect it to the Worker until those controls and platform-specific capability evidence are in place.
+Do not fetch, extract, transcode, store, or deliver media unless the selected provider is eligible for the exact platform and operation, the request is authorized, and the adapter's documented terms permit that operation. Never bypass DRM, login walls, private-account controls, paywalls, or other access restrictions.
