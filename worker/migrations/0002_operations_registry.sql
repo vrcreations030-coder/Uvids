@@ -126,4 +126,16 @@ INSERT OR IGNORE INTO platform_registry (id, display_name, status, created_at, u
   ('x', 'X', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
   ('reddit', 'Reddit', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
   ('twitch', 'Twitch', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-  ('dailymotion', 'Dailymotion', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+  ('dailymotion', 'Dailymotion', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('soundcloud', 'SoundCloud', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('pinterest', 'Pinterest', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('linkedin', 'LinkedIn', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('snapchat', 'Snapchat', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('rumble', 'Rumble', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('kick', 'Kick', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('bandcamp', 'Bandcamp', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('mixcloud', 'Mixcloud', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('threads', 'Threads', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('tumblr', 'Tumblr', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('bilibili', 'Bilibili', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  ('odysee', 'Odysee', 'catalogued', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
