@@ -36,7 +36,8 @@ main{padding:46px 0 70px}.eyebrow{color:var(--orange);font-size:11px;letter-spac
 </div>
 <script>
 const $=s=>document.querySelector(s);let mode="video",format="Original quality";
-const apiBase=document.documentElement.dataset.apiBase.trim().replace(/\\/$/,"");
+const rawApiBase=document.documentElement.dataset.apiBase.trim();
+const apiBase=rawApiBase.endsWith("/")?rawApiBase.slice(0,-1):rawApiBase;
 if(apiBase){
   $("#apiStatusText").textContent="Checking API…";
   fetch(apiBase+"/api/v1/health",{headers:{Accept:"application/json"}})
