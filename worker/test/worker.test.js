@@ -163,6 +163,7 @@ test("expanded platform catalog is recognition-only until adapters are connected
 });
 
 test("provider route API returns only healthy, terms-reviewed exact capabilities", async () => {
+  const sqlStatements = [];
   const rows = [
     {
       provider_id: "official-a", display_name: "Official Adapter A", provider_status: "healthy",
@@ -184,7 +185,8 @@ test("provider route API returns only healthy, terms-reviewed exact capabilities
     }
   ];
   const DB = {
-    prepare() {
+    prepare(sql) {
+      sqlStatements.push(sql);
       return { bind() { return this; }, async all() { return { results: rows }; } };
     }
   };
@@ -196,6 +198,9 @@ test("provider route API returns only healthy, terms-reviewed exact capabilities
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.eligible, true);
+  assert.ok(sqlStatements[0].includes("JOIN platform_capabilities"));
+  assert.ok(sqlStatements[0].includes("pc.status = 'eligible'"));
+  assert.ok(sqlStatements[0].includes("pc.verified_at IS NOT NULL"));
   assert.equal(body.selected.id, "official-a");
   assert.deepEqual(body.failoverCandidates, []);
 });
