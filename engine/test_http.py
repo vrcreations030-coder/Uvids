@@ -45,7 +45,7 @@ class EngineHttpTests(unittest.TestCase):
         connection.close()
         return response.status, raw
 
-    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    @patch.object(engine, "validate_public_url", return_value=("https://media.example.com/watch/1", None))
     @patch.object(engine.shutil, "which", return_value="/usr/bin/yt-dlp")
     @patch.object(engine, "run_ytdlp", return_value=CompletedProcess([], 0, json.dumps({
         "title": "Public sample", "extractor_key": "Example", "duration": 12,
