@@ -42,7 +42,7 @@ Agents are not considered operational until their tools, permissions, telemetry,
 
 ## Current repository status
 - Responsive installable PWA frontend is committed, including an honest API health indicator and static offline shell.
-- Cloudflare Worker API foundation is committed: health, a 22-platform recognition catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
+- Cloudflare Worker API foundation is committed: health, a 21-platform recognition catalog, syntax-only URL checks, streaming request-size limits, and orchestrator planning.
 - Internal job create/status routes and a D1 migration for jobs, agent tasks, and audit logs are committed.
 - Initial orchestrator policy tests are committed; GitHub Actions now runs tests and syntax checks.
 - D1 migrations define job, agent, platform, provider, capability, security, cost, retention, and report records. The provider router only selects eligible routes; it does not call a provider.
