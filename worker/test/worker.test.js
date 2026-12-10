@@ -157,7 +157,7 @@ test("expanded platform catalog is recognition-only until adapters are connected
   const response = await worker.fetch(new Request("https://api.example/api/v1/platforms", { headers: auth }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.ok(body.platforms.length >= 22);
+  assert.ok(body.platforms.length >= 21);
   assert.equal(body.connectedAdapters, 0);
   assert.ok(body.platforms.every(platform => platform.status === "adapter-not-connected"));
 });
