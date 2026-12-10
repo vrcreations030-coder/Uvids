@@ -14,11 +14,11 @@ This container service is a separate compute tier for yt-dlp and FFmpeg. It is n
 
 ## Run with Docker Compose
 
-1. Create a strong random token and set it as `UVIDS_ENGINE_TOKEN`.
-2. Set `UVIDS_ALLOWED_DOMAINS` to only domains that have been reviewed for the intended operation and platform terms. Example syntax: `example.org,media.example.org`. Do not copy this example as a production allowlist.
-3. Run `docker compose up --build -d` from this directory. The host port is bound to `127.0.0.1:8788`, not all network interfaces.
+1. Copy `.env.example` to `.env` and replace `UVIDS_ENGINE_TOKEN` with a long random secret. Keep `UVIDS_ALLOWED_DOMAINS` empty until each exact domain and operation has been reviewed.
+2. Run `docker compose up --build -d` from this directory. The host port is bound to `127.0.0.1:8788`, not all network interfaces. The container runs read-only, drops Linux capabilities, enables `no-new-privileges`, and has process, memory, CPU, and temporary-storage limits.
+3. Check `curl http://127.0.0.1:8788/health`. An empty domain allowlist intentionally reports `executionEnabled: false`.
 4. Put a host-based Cloudflare Tunnel or another protected HTTPS ingress in front of the loopback service. Keep the origin private; do not expose port 8788 directly to the public internet. The Worker authenticates media requests with `MEDIA_ENGINE_TOKEN`.
-5. Test `GET /health` locally and run the validation tests before connecting it to the Worker.
+5. Configure the Worker secret `MEDIA_ENGINE_TOKEN` to exactly match `UVIDS_ENGINE_TOKEN`, set `MEDIA_ENGINE_URL` to the protected HTTPS ingress, then test the internal engine-health endpoint before enabling any provider capability.
 
 ## Important network boundary
 
