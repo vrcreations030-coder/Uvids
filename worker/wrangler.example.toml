@@ -1,0 +1,35 @@
+name = "uvids-pro-api"
+main = "src/index.js"
+compatibility_date = "2026-12-10"
+
+[vars]
+APP_ORIGIN = "https://YOUR-STATIC-SITE.pages.dev"
+MEDIA_ENGINE_URL = "https://YOUR-PROTECTED-ENGINE.example.com"
+MAX_MEDIA_OUTPUT_BYTES = "1073741824"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "uvids-pro"
+database_id = "REPLACE_WITH_REAL_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "uvids-private-media"
+
+[[queues.producers]]
+binding = "MEDIA_JOBS_QUEUE"
+queue = "uvids-media-jobs"
+
+[[queues.consumers]]
+queue = "uvids-media-jobs"
+max_batch_size = 5
+max_retries = 3
+dead_letter_queue = "uvids-media-dlq"
+
+[triggers]
+crons = ["*/5 * * * *", "0 * * * *"]
+
+# Set these as Worker secrets, never as vars:
+#   ADMIN_API_TOKEN
+#   MEDIA_ENGINE_TOKEN
