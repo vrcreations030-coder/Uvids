@@ -68,6 +68,32 @@ test("operations summary requires D1 and internal credentials", async () => {
   assert.equal(unavailable.status, 503);
 });
 
+test("operations summary reports configured media readiness consistently", async () => {
+  const DB = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async all() { return { results: [] }; },
+        async first() { return sql.includes("COUNT(DISTINCT p.id)") ? { total: 1 } : null; }
+      };
+    }
+  };
+  const readyEnv = {
+    ...env, DB, MEDIA_ENGINE_URL: "https://engine.example",
+    MEDIA_ENGINE_TOKEN: "engine-secret", MEDIA_JOBS_QUEUE: { send: async () => {} },
+    MEDIA_BUCKET: { put: async () => {} }
+  };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/ops/summary", { headers: auth }), readyEnv);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.mediaProvidersConnected, 1);
+  assert.equal(body.engineConfigured, true);
+  assert.equal(body.queueConfigured, true);
+  assert.equal(body.storageConfigured, true);
+  assert.equal(body.mediaExecutionEnabled, true);
+  assert.equal(body.publicDeveloperApiEnabled, false);
+});
+
 test("queued-job cancellation requires internal credentials and D1", async () => {
   const jobId = "123e4567-e89b-42d3-a456-426614174000";
   const denied = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/cancel`, { method: "POST" }), env);
