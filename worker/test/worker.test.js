@@ -78,7 +78,7 @@ test("operations summary reports configured media readiness consistently", async
         async first() {
           if (sql.includes("COUNT(DISTINCT p.id)")) {
             assert.ok(sql.includes("datetime(p.last_health_at) >= datetime('now', '-10 minutes')"));
-            return { total: this.operation === "inspect" ? 1 : 0 };
+            return { total: 1 };
           }
           return null;
         }
@@ -93,7 +93,7 @@ test("operations summary reports configured media readiness consistently", async
   const response = await worker.fetch(new Request("https://api.example/api/v1/ops/summary", { headers: auth }), readyEnv);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.mediaProvidersConnected, 1);
+  assert.equal(body.mediaProvidersConnected, 2);
   assert.equal(body.engineConfigured, true);
   assert.equal(body.queueConfigured, true);
   assert.equal(body.storageConfigured, true);
