@@ -37,7 +37,7 @@ In the intended Cloudflare account, create:
 3. Queue named `uvids-media-jobs`.
 4. Dead-letter Queue named `uvids-media-dlq`.
 
-Record the real D1 database ID. A complete binding template is provided at `worker/wrangler.example.toml`. Copy its contents into `worker/wrangler.toml` only after replacing `REPLACE_WITH_REAL_D1_DATABASE_ID`, `YOUR-STATIC-SITE.pages.dev`, and `YOUR-PROTECTED-ENGINE.example.com` with the actual values. The template includes D1, private R2, Queue producer/consumer, dead-letter queue, cron triggers, and non-secret variables. Never copy the placeholder database ID into a deployment.
+Record the real D1 database ID. A complete binding template is provided at `worker/wrangler.example.toml`. Copy its contents into `worker/wrangler.toml` after replacing `REPLACE_WITH_REAL_D1_DATABASE_ID` and `YOUR-STATIC-SITE.pages.dev`. For a staged API-only deployment, remove or comment out `MEDIA_ENGINE_URL`; the Worker will report media execution as disabled. Add the real protected engine origin later, after the isolated engine is hosted and secured. The template includes D1, private R2, Queue producer/consumer, dead-letter queue, cron triggers, and non-secret variables. Never copy the placeholder database ID into a deployment.
 
 From the `worker` directory, apply every migration to the remote D1 database:
 
@@ -49,12 +49,13 @@ Do not deploy with placeholder database IDs or uncreated resource bindings. Afte
 
 ## 3. Worker secrets and deployment
 
-Set secrets using Cloudflare's secret store, never in Git or frontend variables:
+Set the admin secret using Cloudflare's secret store, never in Git or frontend variables:
 
 ```sh
 npx wrangler secret put ADMIN_API_TOKEN
-npx wrangler secret put MEDIA_ENGINE_TOKEN
 ```
+
+`MEDIA_ENGINE_TOKEN` is a second-stage secret: add it only after the isolated engine is hosted, its egress firewall is active, and its HTTPS ingress is protected. Until `MEDIA_ENGINE_URL` and the matching engine token are configured, media execution remains disabled.
 
 Set `APP_ORIGIN` to the exact HTTPS origin of the static studio and `MEDIA_ENGINE_URL` to the protected HTTPS origin of the isolated engine. `APP_ORIGIN` must not include a path or trailing slash. Optionally set `MAX_MEDIA_OUTPUT_BYTES` as a Worker variable (default: 1 GiB); Worker independently enforces this cap while streaming engine output to R2.
 
