@@ -18,6 +18,11 @@ for page in ("index.html", "admin.html"):
             subprocess.run(["node", "--check", handle.name], check=True)
         total_scripts += 1
 
+admin_page = (root / "admin.html").read_text(encoding="utf-8")
+for safeguard in ('id="trustApiOrigin"', '$("trustApiOrigin").checked', 'endpoint.port', 'endpoint.pathname!=="/"', 'endpoint.search', 'endpoint.hash'):
+    if safeguard not in admin_page:
+        raise SystemExit(f"Admin token-origin safeguard is missing: {safeguard}")
+
 service_worker = root / "sw.js"
 subprocess.run(["node", "--check", str(service_worker)], check=True)
 manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"))
