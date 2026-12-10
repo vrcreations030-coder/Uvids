@@ -1,0 +1,47 @@
+name: KITTU - Daily Repository Health Watch
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kittu-health-watch
+  cancel-in-progress: true
+
+jobs:
+  repository-health:
+    name: Safe repository health sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Worker regression tests
+        working-directory: worker
+        run: npm test
+
+      - name: Check Worker JavaScript syntax
+        run: node --check worker/src/index.js
+
+      - name: Publish truthful run summary
+        if: always()
+        run: |
+          {
+            echo "## KITTU repository health watch"
+            echo ""
+            echo "- Trigger: $GITHUB_EVENT_NAME"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- See the test and syntax-check steps above for actual results."
+            echo ""
+            echo "This workflow performs deterministic repository checks only. It does not run an AI model, scan competitors, edit source files, create pull requests, or deploy production."
+          } >> "$GITHUB_STEP_SUMMARY"
