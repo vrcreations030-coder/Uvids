@@ -5,10 +5,17 @@ on:
     paths:
       - "worker/**"
       - "index.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "favicon.svg"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
       - "worker/**"
+      - "index.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "favicon.svg"
       - ".github/workflows/worker-tests.yml"
 
 jobs:
