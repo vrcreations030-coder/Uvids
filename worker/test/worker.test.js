@@ -64,3 +64,11 @@ test("operations summary requires D1 and internal credentials", async () => {
   const unavailable = await worker.fetch(new Request("https://api.example/api/v1/ops/summary", { headers: auth }), env);
   assert.equal(unavailable.status, 503);
 });
+
+test("queued-job cancellation requires internal credentials and D1", async () => {
+  const jobId = "123e4567-e89b-42d3-a456-426614174000";
+  const denied = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/cancel`, { method: "POST" }), env);
+  assert.equal(denied.status, 401);
+  const unavailable = await worker.fetch(new Request(`https://api.example/api/v1/jobs/${jobId}/cancel`, { method: "POST", headers: auth }), env);
+  assert.equal(unavailable.status, 503);
+});
