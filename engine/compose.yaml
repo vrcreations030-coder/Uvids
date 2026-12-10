@@ -6,7 +6,7 @@ services:
     environment:
       PORT: "8788"
       UVIDS_ENGINE_TOKEN: "${UVIDS_ENGINE_TOKEN:?Set a strong random token in your environment}"
-      UVIDS_ALLOWED_DOMAINS: "${UVIDS_ALLOWED_DOMAINS:?Set only admin-reviewed public domains}"
+      UVIDS_ALLOWED_DOMAINS: "${UVIDS_ALLOWED_DOMAINS-}"
       UVIDS_MAX_FILE_BYTES: "1073741824"
       UVIDS_DOWNLOAD_TIMEOUT: "900"
     read_only: true
