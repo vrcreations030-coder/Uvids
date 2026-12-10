@@ -165,7 +165,7 @@ export default {
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel) {
@@ -208,6 +208,15 @@ export default {
       const providers = rows.map(row => ({ id: row.provider_id, display_name: row.display_name, status: row.provider_status, terms_reviewed_at: row.terms_reviewed_at, latency_ms: row.latency_ms }));
       const capabilities = rows.map(row => ({ provider_id: row.provider_id, platform_id: row.platform_id, operation: row.operation, access_mode: row.access_mode, format: row.format, status: row.capability_status, verified_at: row.verified_at }));
       return json(selectEligibleProviders({ platformId: body.platformId, operation: body.operation, accessMode: body.accessMode, format: body.format || null, providers, capabilities }), 200, headers);
+    }
+
+    if (path === "/api/v1/reports/hourly/latest" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const row = await env.DB.prepare("SELECT report_json, generated_at FROM hourly_reports ORDER BY period_start DESC LIMIT 1").first();
+      if (!row) return json({ error: "report_not_found" }, 404, headers);
+      let report;
+      try { report = JSON.parse(row.report_json); } catch { return json({ error: "report_corrupt" }, 500, headers); }
+      return json({ report, generatedAt: row.generated_at }, 200, headers);
     }
 
     if (path === "/api/v1/ops/summary" && request.method === "GET") {
