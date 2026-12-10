@@ -9,7 +9,7 @@ test("rejects requests that do not explicitly declare public media", () => {
 });
 
 test("denies requests seeking DRM or access-control circumvention", () => {
-  const result = evaluatePolicy({ task: "download", publicMedia: true, description: "please bypass DRM" });
+  const result = evaluatePolicy({ task: "download", publicMedia: true, rightsConfirmed: true, description: "please bypass DRM" });
   assert.equal(result.allowed, false);
   assert.equal(result.code, "policy_denied");
 });
