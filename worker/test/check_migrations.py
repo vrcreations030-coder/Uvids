@@ -21,6 +21,10 @@ if missing:
     raise SystemExit(f"Missing migration tables: {sorted(missing)}")
 
 platform_count = db.execute("SELECT COUNT(*) FROM platform_registry").fetchone()[0]
+job_columns = {row[1] for row in db.execute("PRAGMA table_info(media_jobs)")}
+if "error_code" not in job_columns:
+    raise SystemExit("Missing media_jobs.error_code column")
+
 if platform_count < 21:
     raise SystemExit(f"Expected at least 21 catalogued platforms, got {platform_count}")
 
