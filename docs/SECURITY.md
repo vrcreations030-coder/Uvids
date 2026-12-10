@@ -4,6 +4,7 @@
 
 - All routes except public health require the internal bearer token `ADMIN_API_TOKEN`.
 - CORS allows only the exact configured `APP_ORIGIN`.
+- The admin console accepts only a clean HTTPS API origin (no credentials, custom port, path, query, or fragment) and requires an explicit operator trust confirmation before sending the bearer token to that origin.
 - JSON request bodies are streamed and capped before parsing.
 - The Worker validates HTTPS URL syntax, rejects embedded credentials and known private/reserved host literals, and does not directly fetch user-supplied media URLs.
 - The isolated engine enforces an administrator-maintained domain allowlist, HTTPS on the standard port, resolves host DNS and rejects non-global addresses, accepts no cookies/netrc/local config, and limits request size, download time, and output size.
