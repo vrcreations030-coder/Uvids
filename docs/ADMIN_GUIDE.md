@@ -6,7 +6,16 @@ The repository contains a static workspace, internal Worker API, D1 migrations, 
 
 **It is not yet a live downloader.** Cloudflare resources, secrets, engine hosting, platform-specific capability reviews, and deployment are still account-owner steps. No media provider is automatically marked eligible by the seed migration.
 
-## 1. Cloudflare resources
+## 1. Publish the static studio (optional GitHub Actions path)
+
+Open **Actions → Deploy Uvids Static Studio → Run workflow**. Configure the GitHub `production` environment first:
+- Secret `CLOUDFLARE_API_TOKEN` with Pages:Edit permission.
+- Secret `CLOUDFLARE_ACCOUNT_ID`.
+- Variable `CLOUDFLARE_PAGES_PROJECT_NAME` set to the exact existing Cloudflare Pages project.
+
+Type `DEPLOY` to confirm. This workflow uploads only the static site files and excludes backend source, engine code, and documentation. It does not create a Pages project or configure Access. Protect `/admin.html` with Cloudflare Access after publication.
+
+## 2. Cloudflare resources
 
 Create these resources in the Cloudflare account that will host the Worker:
 
