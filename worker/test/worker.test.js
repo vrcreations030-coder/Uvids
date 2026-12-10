@@ -72,12 +72,13 @@ test("operations summary reports configured media readiness consistently", async
   const DB = {
     prepare(sql) {
       return {
-        bind() { return this; },
+        operation: null,
+        bind(value) { this.operation = value; return this; },
         async all() { return { results: [] }; },
         async first() {
           if (sql.includes("COUNT(DISTINCT p.id)")) {
             assert.ok(sql.includes("datetime(p.last_health_at) >= datetime('now', '-10 minutes')"));
-            return { total: 1 };
+            return { total: this.operation === "inspect" ? 1 : 0 };
           }
           return null;
         }
