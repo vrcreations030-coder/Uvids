@@ -168,6 +168,18 @@ async function finishJob(env, jobId, state, errorCode = null) {
   ]);
 }
 
+async function setAgentTaskState(env, jobId, agentId, state, errorCode = null, detail = {}) {
+  const task = await env.DB.prepare("SELECT id FROM agent_tasks WHERE job_id = ? AND agent_id = ?").bind(jobId, agentId).first();
+  if (!task) return;
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE agent_tasks SET state = ?, error_code = ?, updated_at = ? WHERE id = ?")
+      .bind(state, errorCode, now, task.id),
+    env.DB.prepare("INSERT INTO agent_activity_logs (id, job_id, agent_task_id, agent_id, event_type, detail_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), jobId, task.id, agentId, "task." + state, JSON.stringify({ errorCode, ...detail }), now)
+  ]);
+}
+
 async function processMediaJob(jobId, env) {
   if (!env.DB || typeof jobId !== "string") return;
   const job = await env.DB.prepare("SELECT id, task_type, state, request_json FROM media_jobs WHERE id = ?").bind(jobId).first();
@@ -180,25 +192,40 @@ async function processMediaJob(jobId, env) {
   let request;
   try { request = JSON.parse(job.request_json); } catch { await finishJob(env, jobId, "failed", "invalid_job_payload"); return; }
   const plan = createPlan(request);
-  if (!plan.accepted) { await finishJob(env, jobId, "failed", plan.policy.code); return; }
+  if (!plan.accepted) {
+    await setAgentTaskState(env, jobId, "security-guardian", "failed", plan.policy.code);
+    await finishJob(env, jobId, "failed", plan.policy.code);
+    return;
+  }
+  await setAgentTaskState(env, jobId, "security-guardian", "succeeded", null, { policy: plan.policy.code });
   if (!env.MEDIA_ENGINE_URL || !env.MEDIA_ENGINE_TOKEN) { await finishJob(env, jobId, "failed", "media_engine_not_configured"); return; }
   if (job.task_type === "download" && !env.MEDIA_BUCKET) { await finishJob(env, jobId, "failed", "media_bucket_not_configured"); return; }
   if (!["inspect", "download"].includes(job.task_type)) { await finishJob(env, jobId, "failed", "task_adapter_not_connected"); return; }
 
   let target;
-  try { target = new URL(request.url); } catch { await finishJob(env, jobId, "failed", "invalid_url"); return; }
+  try { target = new URL(request.url); } catch {
+    await setAgentTaskState(env, jobId, "platform-intelligence", "failed", "invalid_url");
+    await finishJob(env, jobId, "failed", "invalid_url"); return;
+  }
   if (target.protocol !== "https:" || target.username || target.password || isPrivateHost(target.hostname)) {
+    await setAgentTaskState(env, jobId, "platform-intelligence", "failed", "url_rejected");
     await finishJob(env, jobId, "failed", "url_rejected"); return;
   }
   const platform = platformFor(target.hostname);
-  if (!platform) { await finishJob(env, jobId, "failed", "platform_not_catalogued"); return; }
+  if (!platform) {
+    await setAgentTaskState(env, jobId, "platform-intelligence", "failed", "platform_not_catalogued");
+    await finishJob(env, jobId, "failed", "platform_not_catalogued"); return;
+  }
+  await setAgentTaskState(env, jobId, "platform-intelligence", "succeeded", null, { platform: platform.id });
 
   const operation = job.task_type === "inspect" ? "inspect" : "download";
   const format = job.task_type === "inspect" ? "metadata" : (request.format || "Original quality");
   const route = await selectEngineProvider(env, platform.id, operation, format);
   if (!route.eligible || route.selected.adapterKey !== "uvids-isolated-engine") {
+    await setAgentTaskState(env, jobId, "api-router", "failed", "no_eligible_engine_provider");
     await finishJob(env, jobId, "failed", "no_eligible_engine_provider"); return;
   }
+  await setAgentTaskState(env, jobId, "api-router", "succeeded", null, { providerId: route.selected.id });
 
   let engineUrl;
   try {
@@ -206,6 +233,7 @@ async function processMediaJob(jobId, env) {
     if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
   } catch { await finishJob(env, jobId, "failed", "invalid_engine_configuration"); return; }
 
+  if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "running");
   try {
     const endpoint = job.task_type === "inspect" ? "/v1/inspect" : "/v1/download";
     const upstream = await fetch(new URL(endpoint, engineUrl), {
@@ -243,9 +271,12 @@ async function processMediaJob(jobId, env) {
       const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
       await env.DB.prepare("INSERT INTO media_outputs (id, job_id, object_key, file_name, content_type, size_bytes, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(crypto.randomUUID(), jobId, objectKey, fileName, contentType, stored.size, expiresAt, createdAt.toISOString()).run();
+      await setAgentTaskState(env, jobId, "media-extraction", "succeeded", null, { bytes: stored.size });
+      await setAgentTaskState(env, jobId, "media-processing", "succeeded", null, { outputVerified: true });
     }
     await finishJob(env, jobId, "succeeded");
   } catch {
+    if (job.task_type === "download") await setAgentTaskState(env, jobId, "media-extraction", "failed", "engine_or_storage_error");
     await finishJob(env, jobId, "failed", "engine_or_storage_error");
   }
 }
