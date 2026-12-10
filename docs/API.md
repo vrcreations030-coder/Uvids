@@ -62,3 +62,8 @@ The endpoint stores the job as `queued` and its agent tasks as `planned`. It doe
 5. Keep public developer access disabled.
 
 Do not commit tokens or provider credentials. No provider adapter, queue consumer, media worker, or extraction path is active in this milestone.
+
+
+## Hourly operations report
+
+A Worker Cron Trigger is configured for the top of every hour. When D1 is bound, the scheduled handler stores an aggregate snapshot in `hourly_reports` and writes an audit event. It does not send email, WhatsApp, Telegram, or AI-generated commentary. Without D1, it safely no-ops.
