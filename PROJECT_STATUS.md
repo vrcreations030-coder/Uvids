@@ -5,7 +5,7 @@ Last updated: 2026-12-10
 ## Verified milestone
 
 - GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI run: `48541856825` — successful.
+- Latest verified CI run: `48542047972` — successful.
 - Automated validation: 46/46 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 13/13 isolated engine tests passed.
 - These checks validate repository code, not a live Cloudflare deployment.
 
@@ -24,7 +24,7 @@ Last updated: 2026-12-10
 - [x] Private R2 output metadata and authenticated download proxy with 24-hour expiry/cleanup path.
 - [x] Admin capability attestation endpoint and engine health recording.
 - [x] Admin hourly operations-report viewer and streaming file-save path where browser support exists.
-- [x] Five-minute engine health check; provider routing and readiness fail closed when the last health check is older than ten minutes.
+- [x] Five-minute engine health check; provider routing and readiness fail closed when the last health check is older than ten minutes, using SQLite-normalized ISO timestamp comparisons.
 - [x] Persist job-level error codes and expose them in the admin job detail; queue failure regression test added.
 - [x] Admin page marked noindex; deployment guide requires Cloudflare Access on the static admin route.
 - [x] Hourly deterministic operations report and CI workflow.
@@ -52,6 +52,6 @@ Last updated: 2026-12-10
 
 ## Last checkpoint
 
-- Latest code validation: CI run `48541856825` successful.
+- Latest code validation: CI run `48542047972` successful.
 - Last verified automated counts: 46 Worker tests, 13 engine tests (including authenticated HTTP endpoint checks).
 - Next coding focus: improve per-stage retries/circuit breaker and complete user-session/RBAC design only after infrastructure is available.
