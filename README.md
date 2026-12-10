@@ -33,6 +33,9 @@ A public-media workflow and creator intelligence platform by BASARI INFOTECH.
 
 Agents are not considered operational until their tools, permissions, telemetry, and tests are implemented.
 
+## Project tracker
+- [Current status, verified milestones, and next steps](PROJECT_STATUS.md)
+
 ## Documentation
 - [System architecture](docs/ARCHITECTURE.md)
 - [Internal API v1 contract](docs/API.md)
