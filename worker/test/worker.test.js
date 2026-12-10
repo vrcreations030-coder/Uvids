@@ -161,3 +161,41 @@ test("expanded platform catalog is recognition-only until adapters are connected
   assert.equal(body.connectedAdapters, 0);
   assert.ok(body.platforms.every(platform => platform.status === "adapter-not-connected"));
 });
+
+test("provider route API returns only healthy, terms-reviewed exact capabilities", async () => {
+  const rows = [
+    {
+      provider_id: "official-a", display_name: "Official Adapter A", provider_status: "healthy",
+      terms_reviewed_at: "2026-12-01T00:00:00Z", platform_id: "youtube", operation: "inspect",
+      access_mode: "official_api", format: "metadata", capability_status: "eligible",
+      verified_at: "2026-12-02T00:00:00Z", latency_ms: 120
+    },
+    {
+      provider_id: "unreviewed", display_name: "Unreviewed Adapter", provider_status: "healthy",
+      terms_reviewed_at: null, platform_id: "youtube", operation: "inspect",
+      access_mode: "official_api", format: "metadata", capability_status: "eligible",
+      verified_at: "2026-12-02T00:00:00Z", latency_ms: 10
+    },
+    {
+      provider_id: "restricted", display_name: "Restricted Adapter", provider_status: "healthy",
+      terms_reviewed_at: "2026-12-01T00:00:00Z", platform_id: "youtube", operation: "inspect",
+      access_mode: "official_api", format: "metadata", capability_status: "restricted",
+      verified_at: "2026-12-02T00:00:00Z", latency_ms: 5
+    }
+  ];
+  const DB = {
+    prepare() {
+      return { bind() { return this; }, async all() { return { results: rows }; } };
+    }
+  };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/providers/route", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ platformId: "youtube", operation: "inspect", accessMode: "official_api", format: "metadata" })
+  }), { ...env, DB });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.eligible, true);
+  assert.equal(body.selected.id, "official-a");
+  assert.deepEqual(body.failoverCandidates, []);
+});
