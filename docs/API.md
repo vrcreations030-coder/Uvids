@@ -91,3 +91,18 @@ Do not commit tokens or provider credentials. No provider adapter, queue consume
 ## Media engine connectivity
 
 `GET /api/v1/engine/health` is internal-only. It checks the server-configured `MEDIA_ENGINE_URL` over HTTPS and reports whether the isolated media engine advertises execution readiness. The endpoint never accepts a caller-supplied upstream URL. Configure `MEDIA_ENGINE_URL` as a Worker variable; keep `MEDIA_ENGINE_TOKEN` as a Worker secret for the future task bridge. This health route does not start a download and does not prove that any platform operation is permitted.
+
+## Capability-gated metadata inspection
+
+`POST /api/v1/media/engine/inspect` is internal-only and requires D1, `MEDIA_ENGINE_URL`, and `MEDIA_ENGINE_TOKEN`.
+
+Example request:
+
+```json
+{
+  "url": "https://public.example/video",
+  "publicMedia": true
+}
+```
+
+The Worker validates HTTPS URL syntax and catalogued platform, then requires an exact verified provider capability for `inspect / public_page / metadata`, a healthy provider, and reviewed provider terms. Only the `uvids-isolated-engine` adapter is currently dispatched. If no eligible row exists, the request is denied. This endpoint fetches metadata only; it does not download media. Do not mark a capability eligible until platform/provider terms and the exact operation have been reviewed.
