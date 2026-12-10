@@ -250,6 +250,29 @@ async function processMediaJob(jobId, env) {
   }
 }
 
+async function cleanupExpiredOutputs(env) {
+  if (!env.DB || !env.MEDIA_BUCKET) return { deleted: 0, skipped: true };
+  const now = new Date().toISOString();
+  const expired = await env.DB.prepare("SELECT id, job_id, object_key FROM media_outputs WHERE expires_at <= ? ORDER BY expires_at LIMIT 50")
+    .bind(now).all();
+  let deleted = 0;
+  for (const item of expired.results || []) {
+    try {
+      await env.MEDIA_BUCKET.delete(item.object_key);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM media_outputs WHERE id = ?").bind(item.id),
+        env.DB.prepare("INSERT INTO storage_retention_records (id, object_key_hash, storage_provider, retention_until, deleted_at, state, created_at) VALUES (?, ?, 'r2', ?, ?, 'deleted', ?)")
+          .bind(crypto.randomUUID(), item.object_key.slice(-24), item.job_id, now, now)
+      ]);
+      deleted++;
+    } catch {
+      await env.DB.prepare("INSERT INTO storage_retention_records (id, object_key_hash, storage_provider, retention_until, state, created_at) VALUES (?, ?, 'r2', ?, 'error', ?)")
+        .bind(crypto.randomUUID(), item.object_key.slice(-24), item.job_id, now).run().catch(() => {});
+    }
+  }
+  return { deleted, skipped: false };
+}
+
 async function dispatchPendingJobs(env) {
   if (!env.DB || !env.MEDIA_JOBS_QUEUE) return { dispatched: 0, skipped: true };
   const pending = await env.DB.prepare("SELECT o.id, o.job_id FROM job_dispatch_outbox o JOIN media_jobs j ON j.id = o.job_id WHERE o.state = 'pending' AND j.state = 'queued' ORDER BY o.created_at LIMIT 20").all();
@@ -271,7 +294,7 @@ async function dispatchPendingJobs(env) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    const tasks = [dispatchPendingJobs(env)];
+    const tasks = [dispatchPendingJobs(env), cleanupExpiredOutputs(env)];
     if (controller.cron === "0 * * * *") tasks.push(writeHourlyReport(env, controller.scheduledTime));
     const work = Promise.allSettled(tasks);
     if (ctx && typeof ctx.waitUntil === "function") return ctx.waitUntil(work);
