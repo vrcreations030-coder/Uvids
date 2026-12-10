@@ -10,6 +10,7 @@ Last updated: 2026-12-10
 - These checks validate repository code, not a live Cloudflare deployment.
 
 ## Completed in source
+- [x] Five-minute outbox scheduler regression tests cover successful dispatch and queue-send failure accounting without losing pending jobs.
 
 - [x] Responsive warm-light Uvids workspace and PWA shell.
 - [x] Private admin console at `/admin.html`; bearer token is not persisted and is cleared on page exit.
