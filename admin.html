@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7f4">
+<title>Uvids PRO · Admin Console</title>
+<style>
+:root{--bg:#f7f7f4;--paper:#fff;--ink:#171717;--muted:#77766f;--line:#e9e7e1;--orange:#f36b32;--orange2:#fff0e9;--green:#187b55;--red:#b83c2e;--shadow:0 18px 55px #2520160c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Plus Jakarta Sans",Inter,system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.shell{max-width:1120px;margin:auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:36px}.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.7px}.mark{width:38px;height:38px;border-radius:13px;background:var(--orange);color:white;display:grid;place-items:center;font-weight:900}.brand small{display:block;font-size:9px;letter-spacing:2px;color:var(--muted)}a{color:inherit;text-decoration:none}.back{color:var(--muted);font-weight:600}.hero{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:24px}.eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--orange);font-weight:800}.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-2px;margin:8px 0}.hero p{color:var(--muted);max-width:620px;margin:0}.panel{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--shadow);margin-bottom:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid .panel{margin:0}.field{display:grid;gap:7px;margin:12px 0}.field label{font-size:10px;letter-spacing:1.2px;font-weight:800;color:var(--muted)}input,select{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px 13px;background:#fff;color:var(--ink);outline:none}input:focus,select:focus{border-color:var(--orange)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.btn{border:0;border-radius:11px;padding:12px 16px;font-weight:800}.primary{background:var(--orange);color:white}.soft{background:var(--orange2);color:#9d451f}.ghost{background:#f3f2ee;color:#444}.btn:disabled{opacity:.5;cursor:not-allowed}.status{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}.dot{width:8px;height:8px;border-radius:50%;background:#aaa}.dot.good{background:var(--green)}.dot.bad{background:var(--red)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.stat{padding:14px;border:1px solid var(--line);border-radius:13px}.stat b{display:block;font-size:23px;letter-spacing:-1px}.stat span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}.muted{color:var(--muted)}.small{font-size:11px}.hidden{display:none!important}.check{display:flex;gap:9px;align-items:flex-start;margin:12px 0;color:var(--muted);font-size:12px}.check input{width:auto;margin-top:3px;accent-color:var(--orange)}.result{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}.result strong{display:block;margin-bottom:5px}.list{display:grid;gap:8px;margin-top:12px}.item{display:flex;justify-content:space-between;gap:10px;padding:11px;border-bottom:1px solid var(--line);font-size:12px}.pill{font-size:10px;border-radius:30px;padding:4px 8px;background:#f3f2ee;color:#555;white-space:nowrap}.pill.good{background:#e8f5ee;color:var(--green)}.pill.bad{background:#fff0ed;color:var(--red)}.section-title{font-size:17px;margin:0 0 5px}.foot{color:var(--muted);font-size:11px;text-align:center;padding:22px}
+@media(max-width:720px){.shell{padding:16px}.top{margin-bottom:25px}.hero{display:block}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.panel{padding:17px}.row{display:grid}.row>*{width:100%}}
+</style>
+</head>
+<body><div class="shell">
+<header class="top"><a class="brand" href="/"><span class="mark">U</span><span>uvids<small>PRO STUDIO</small></span></a><a class="back" href="/">← Back to workspace</a></header>
+<section class="hero"><div><div class="eyebrow">Private operations</div><h1>Admin control room.</h1><p>Connect with your internal API token to inspect system status, create media jobs, and follow real agent activity. The token stays in this page's memory only.</p></div></section>
+<section class="panel">
+  <h2 class="section-title">Secure connection</h2><p class="muted small">Use the Worker HTTPS URL and the server-side ADMIN_API_TOKEN. Never paste this token into the public workspace or share it.</p>
+  <div class="grid">
+    <div class="field"><label>WORKER API BASE URL</label><input id="apiBase" type="url" placeholder="https://your-worker.example.workers.dev"></div>
+    <div class="field"><label>ADMIN API TOKEN</label><input id="token" type="password" autocomplete="off" placeholder="Paste token for this session only"></div>
+  </div>
+  <div class="row"><button class="btn primary" id="connect">Connect securely</button><div class="status"><i class="dot" id="dot"></i><span id="connection">Not connected</span></div></div>
+  <div class="stats hidden" id="stats"><div class="stat"><b id="dbStat">—</b><span>D1 configured</span></div><div class="stat"><b id="agentStat">—</b><span>Agents operational</span></div><div class="stat"><b id="providerStat">—</b><span>Connected providers</span></div></div>
+</section>
+<div class="grid">
+<section class="panel">
+  <h2 class="section-title">Create a media job</h2><p class="muted small">Only public media. Downloads require your rights/permission confirmation and a verified provider capability.</p>
+  <div class="field"><label>TASK</label><select id="task"><option value="inspect">Inspect public link</option><option value="download">Download media</option></select></div>
+  <div class="field"><label>PUBLIC MEDIA URL</label><input id="url" type="url" placeholder="https://…"></div>
+  <div class="field"><label>OUTPUT FORMAT</label><select id="format"><option>Original quality</option><option>1080p</option><option>720p</option><option>Audio · MP3</option></select></div>
+  <label class="check"><input type="checkbox" id="publicConfirm"> I confirm this is publicly accessible media and not behind a login, paywall, or access control.</label>
+  <label class="check" id="rightsWrap"><input type="checkbox" id="rightsConfirm"> I own this media or have permission/rights to download and process it.</label>
+  <button class="btn primary" id="createJob" disabled>Create job</button>
+  <div class="result hidden" id="jobResult" aria-live="polite"></div>
+</section>
+<section class="panel">
+  <h2 class="section-title">Job activity</h2><p class="muted small">A live status view of persisted task states. Nothing is simulated.</p>
+  <div class="field"><label>JOB ID</label><input id="jobId" placeholder="Paste a job ID returned by the API"></div>
+  <div class="row"><button class="btn soft" id="refreshJob" disabled>Refresh status</button><button class="btn ghost" id="downloadJob" disabled>Download output</button></div>
+  <div class="result hidden" id="jobStatus" aria-live="polite"></div>
+  <div class="list" id="activity"></div>
+</section>
+</div>
+<section class="panel">
+  <h2 class="section-title">Platform and provider routing</h2><p class="muted small">This is a read-only eligibility check. A provider is selected only when platform capability, provider capability, provider health, and terms review all pass.</p>
+  <div class="grid">
+    <div class="field"><label>PLATFORM ID</label><input id="platformId" value="youtube"></div>
+    <div class="field"><label>OPERATION</label><select id="operation"><option value="inspect">Inspect</option><option value="download">Download</option></select></div>
+    <div class="field"><label>ACCESS MODE</label><select id="accessMode"><option value="public_page">Public page</option><option value="official_api">Official API</option><option value="user_upload">User upload</option></select></div>
+    <div class="field"><label>FORMAT</label><input id="routeFormat" value="metadata"></div>
+  </div>
+  <button class="btn soft" id="checkRoute" disabled>Check eligible providers</button><div class="result hidden" id="routeResult"></div>
+</section>
+<div class="foot">Uvids PRO · BASARI INFOTECH · Internal admin access only · Public developer API disabled</div>
+</div>
+<script>
+let apiBase="",adminToken="",connected=false,lastJobId="";
+const $=id=>document.getElementById(id);
+function setConnection(ok,text){connected=ok;$("dot").className="dot "+(ok?"good":"bad");$("connection").textContent=text;$("createJob").disabled=!ok;$("refreshJob").disabled=!ok;$("checkRoute").disabled=!ok;}
+function headers(json=false){const h={Authorization:"Bearer "+adminToken,Accept:"application/json"};if(json)h["Content-Type"]="application/json";return h;}
+async function api(path,options={}){const response=await fetch(apiBase+path,{...options,headers:{...headers(Boolean(options.body)),...(options.headers||{})}});const data=await response.json().catch(()=>({error:"invalid_response"}));if(!response.ok)throw new Error(data.message||data.error||("HTTP "+response.status));return data;}
+$("connect").addEventListener("click",async()=>{apiBase=$("apiBase").value.trim().replace(/\/$/,"");adminToken=$("token").value.trim();if(!apiBase||!adminToken){setConnection(false,"API URL and token required");return;}try{const health=await fetch(apiBase+"/api/v1/health",{headers:{Accept:"application/json"}});if(!health.ok)throw new Error("Worker health check failed");const h=await health.json();await api("/api/v1/agents");const summary=await api("/api/v1/ops/summary");$("dbStat").textContent=h.databaseConfigured?"Yes":"No";$("agentStat").textContent=String(h.agentsOperational??0);$("providerStat").textContent=String(h.mediaProvidersConnected??0);$("stats").classList.remove("hidden");setConnection(true,h.databaseConfigured?"Connected · D1 configured":"API connected · D1 not configured");}catch(error){setConnection(false,error.message);$("stats").classList.add("hidden");}});
+$("task").addEventListener("change",()=>{$("rightsWrap").classList.toggle("hidden",$("task").value!=="download");});
+$("createJob").addEventListener("click",async()=>{const task=$("task").value,url=$("url").value.trim();if(!$("publicConfirm").checked){alert("Confirm public accessibility first.");return;}if(task==="download"&&!$("rightsConfirm").checked){alert("Rights confirmation is required for downloads.");return;}try{const data=await api("/api/v1/jobs",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({task,url,publicMedia:true,rightsConfirmed:$("rightsConfirm").checked,format:$("format").value})});lastJobId=data.job.id;$("jobId").value=lastJobId;$("jobResult").classList.remove("hidden");$("jobResult").textContent=JSON.stringify(data,null,2);await refreshJob();}catch(error){$("jobResult").classList.remove("hidden");$("jobResult").textContent=error.message;}});
+async function refreshJob(){const id=$("jobId").value.trim();if(!id)return;try{const data=await api("/api/v1/jobs/"+encodeURIComponent(id));lastJobId=id;$("jobStatus").classList.remove("hidden");$("jobStatus").innerHTML="<strong>Job: "+data.job.state+"</strong><div class='small muted'>"+data.job.task_type+" · "+id+"</div>";$("activity").replaceChildren();for(const item of data.tasks){const row=document.createElement("div");row.className="item";const name=document.createElement("span");name.textContent=item.agent_id+" · "+item.sequence_no;const state=document.createElement("span");state.className="pill "+(item.state==="succeeded"?"good":item.state==="failed"?"bad":"");state.textContent=item.state;row.append(name,state);$("activity").append(row);}for(const item of (data.activity||[])){const row=document.createElement("div");row.className="item";const label=document.createElement("span");label.textContent=item.agent_id+" · "+item.event_type;const time=document.createElement("span");time.className="muted";time.textContent=new Date(item.created_at).toLocaleTimeString();row.append(label,time);$("activity").append(row);}const ready=Boolean(data.output&&data.job.state==="succeeded");$("downloadJob").disabled=!ready;$("downloadJob").dataset.path=ready?data.downloadPath:"";}catch(error){$("jobStatus").classList.remove("hidden");$("jobStatus").textContent=error.message;}}
+$("refreshJob").addEventListener("click",refreshJob);
+$("downloadJob").addEventListener("click",async()=>{const path=$("downloadJob").dataset.path;if(!path)return;try{const response=await fetch(apiBase+path,{headers:headers()});if(!response.ok)throw new Error("Output unavailable · HTTP "+response.status);const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="uvids-output";a.click();URL.revokeObjectURL(url);}catch(error){$("jobStatus").textContent=error.message;}});
+$("checkRoute").addEventListener("click",async()=>{try{const data=await api("/api/v1/providers/route",{method:"POST",body:JSON.stringify({platformId:$("platformId").value.trim(),operation:$("operation").value,accessMode:$("accessMode").value,format:$("routeFormat").value.trim()||null})});$("routeResult").classList.remove("hidden");$("routeResult").textContent=JSON.stringify(data,null,2);}catch(error){$("routeResult").classList.remove("hidden");$("routeResult").textContent=error.message;}});
+</script></body></html>
