@@ -133,7 +133,8 @@ export default {
         publicDeveloperApiEnabled: false
       }, 200, headers);
     }
-\n    if (path === "/api/v1/jobs" && request.method === "POST") {
+
+    if (path === "/api/v1/jobs" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_not_configured", message: "The D1 binding is not configured yet; no job was created." }, 503, headers);
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
