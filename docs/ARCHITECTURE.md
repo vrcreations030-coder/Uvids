@@ -65,7 +65,7 @@ Agents require real tools, scoped permissions, timeouts, task records, telemetry
 - `GET /api/v1/health` — public, non-sensitive health summary.
 - `GET /api/v1/agents`, `GET /api/v1/platforms` — internal token required.
 - `POST /api/v1/orchestrator/plan` — internal token required; returns a plan only.
-- `POST /api/v1/jobs`, `GET /api/v1/jobs/:id` — internal token required; D1 binding required; persists queued job and planned agent tasks but does not execute them.
+- `POST /api/v1/jobs`, `GET /api/v1/jobs/:id`, `POST /api/v1/jobs/:id/cancel` — internal token required; D1 binding required; persists jobs, reads task state, and cancels queued jobs before execution.
 - `GET /api/v1/ops/summary` — internal token required; D1 binding required; read-only aggregate counts.
 - /api/v1/media/*
 - /api/v1/platforms/*
