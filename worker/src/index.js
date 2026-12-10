@@ -226,7 +226,7 @@ async function selectEngineProvider(env, platformId, operation, format) {
 async function finishJob(env, jobId, state, errorCode = null) {
   const now = new Date().toISOString();
   await env.DB.batch([
-    env.DB.prepare("UPDATE media_jobs SET state = ?, updated_at = ? WHERE id = ?").bind(state, now, jobId),
+    env.DB.prepare("UPDATE media_jobs SET state = ?, error_code = ?, updated_at = ? WHERE id = ?").bind(state, errorCode, now, jobId),
     env.DB.prepare("UPDATE agent_tasks SET state = ?, error_code = ?, updated_at = ? WHERE job_id = ? AND state IN ('planned','queued','running')")
       .bind(state === "succeeded" ? "succeeded" : "failed", errorCode, now, jobId),
     env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, ?, ?, ?, ?)")
