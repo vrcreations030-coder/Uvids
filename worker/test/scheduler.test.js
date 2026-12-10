@@ -20,7 +20,7 @@ test("hourly Secretary scheduler persists an operations snapshot", async () => {
   const DB = new ReportDB();
   const scheduledTime = Date.UTC(2026, 11, 10, 12, 34, 56);
   const results = await worker.scheduled({ cron: "0 * * * *", scheduledTime }, { DB }, { waitUntil: promise => promise });
-  const result = results[2].value;
+  const result = results[3].value;
   assert.equal(result.stored, true);
   assert.equal(result.periodStart, "2026-12-10T12:00:00.000Z");
   assert.equal(result.periodEnd, "2026-12-10T13:00:00.000Z");
