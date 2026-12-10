@@ -56,7 +56,7 @@ test("direct metadata inspection rejects unsafe engine base URLs", async () => {
       method: "POST",
       headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify({ publicMedia: true, url: "https://youtube.com/watch?v=abc" })
-    }), { ...env, MEDIA_ENGINE_URL: mediaEngineUrl, MEDIA_ENGINE_TOKEN: "engine-secret" });
+    }), { ...env, DB: {}, MEDIA_ENGINE_URL: mediaEngineUrl, MEDIA_ENGINE_TOKEN: "engine-secret" });
     assert.equal(response.status, 503, mediaEngineUrl);
     assert.equal((await response.json()).error, "invalid_engine_configuration");
   }
