@@ -45,9 +45,11 @@ def validate(config: dict) -> list[str]:
         errors.append("D1 binding DB for database uvids-pro is missing.")
     else:
         try:
-            uuid.UUID(str(d1[0].get("database_id", "")))
+            database_id = uuid.UUID(str(d1[0].get("database_id", "")))
+            if database_id.int == 0:
+                raise ValueError("zero UUID is not a real database identifier")
         except (ValueError, AttributeError):
-            errors.append("D1 database_id must be the real UUID, not a placeholder.")
+            errors.append("D1 database_id must be a non-zero real UUID, not a placeholder.")
 
     buckets = config.get("r2_buckets", [])
     if not any(item.get("binding") == "MEDIA_BUCKET" and item.get("bucket_name") == "uvids-private-media" for item in buckets):
@@ -59,8 +61,14 @@ def validate(config: dict) -> list[str]:
     queue_name = "uvids-media-jobs"
     if not any(item.get("binding") == "MEDIA_JOBS_QUEUE" and item.get("queue") == queue_name for item in producers):
         errors.append("Queue producer MEDIA_JOBS_QUEUE is missing.")
-    if not any(item.get("queue") == queue_name and item.get("dead_letter_queue") == "uvids-media-dlq" for item in consumers):
-        errors.append("Queue consumer or dead-letter queue binding is missing.")
+    if not any(
+        item.get("queue") == queue_name
+        and item.get("dead_letter_queue") == "uvids-media-dlq"
+        and item.get("max_batch_size") == 5
+        and item.get("max_retries") == 3
+        for item in consumers
+    ):
+        errors.append("Queue consumer, retry policy, or dead-letter queue binding is missing.")
 
     variables = config.get("vars", {})
     if not _https_origin(variables.get("APP_ORIGIN")):
@@ -88,6 +96,12 @@ def self_test() -> None:
     invalid = copy.deepcopy(candidate)
     invalid["vars"]["MEDIA_ENGINE_URL"] = "https://engine.example.org:8443/private"
     assert any("MEDIA_ENGINE_URL" in error for error in validate(invalid))
+    invalid = copy.deepcopy(candidate)
+    invalid["d1_databases"][0]["database_id"] = "00000000-0000-0000-0000-000000000000"
+    assert any("database_id" in error for error in validate(invalid))
+    invalid = copy.deepcopy(candidate)
+    invalid["queues"]["consumers"][0]["max_retries"] = 0
+    assert any("Queue consumer" in error for error in validate(invalid))
     invalid = copy.deepcopy(candidate)
     invalid["vars"]["APP_ORIGIN"] = "https://studio.example.org/"
     assert any("APP_ORIGIN" in error for error in validate(invalid))
