@@ -24,7 +24,7 @@ def main() -> None:
     missing = [item for item in required if item not in source]
     if missing:
         raise SystemExit("Pages deployment workflow missing: " + ", ".join(missing))
-    if "on:\\n  push:" in source or "on:\\n  pull_request:" in source:
+    if "on:\n  push:" in source or "on:\n  pull_request:" in source:
         raise SystemExit("Pages production deployment must remain manual-only.")
     print("Pages deployment workflow guardrails passed.")
 
