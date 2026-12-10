@@ -66,6 +66,7 @@ Agents require real tools, scoped permissions, timeouts, task records, telemetry
 - `GET /api/v1/agents`, `GET /api/v1/platforms` — internal token required.
 - `POST /api/v1/orchestrator/plan` — internal token required; returns a plan only.
 - `POST /api/v1/jobs`, `GET /api/v1/jobs/:id` — internal token required; D1 binding required; persists queued job and planned agent tasks but does not execute them.
+- `GET /api/v1/ops/summary` — internal token required; D1 binding required; read-only aggregate counts.
 - /api/v1/media/*
 - /api/v1/platforms/*
 - /api/v1/providers/*
@@ -93,7 +94,7 @@ media_jobs, media_results, agent_tasks, agent_activity_logs, platform_registry, 
 - No public developer access until separately approved.
 
 ## Current implementation status
-Implemented in the repository: static responsive frontend; Worker health, agent/platform catalog, URL syntax inspection, internal orchestrator plan endpoint; deterministic initial policy gate; D1 migration for media jobs, agent tasks and audit logs; internal job create/status routes; initial unit tests; GitHub Actions test workflow.
+Implemented in the repository: static responsive frontend; Worker health, agent/platform catalog, URL syntax inspection, internal orchestrator plan endpoint; deterministic initial policy gate; D1 migrations for media jobs, agent tasks, audit logs, platform/provider registries and operational records; internal job create/status and operations summary routes; initial unit tests; GitHub Actions test workflow.
 
 Important limitations: `publicMedia: true` is only a request declaration, not proof of rights or platform permission. A provider adapter must independently establish eligibility before any extraction. The current URL check does not resolve DNS, follow redirects, or make outbound requests, so it is not a complete SSRF defense. D1 is not bound until a real database is created and its ID is configured. Job records are persisted as queued/planned only; no agent executor, queue consumer, media provider, FFmpeg worker, storage integration, public developer access, or production deployment is active. Tests have been added; CI results must be checked before calling them passed.
 
