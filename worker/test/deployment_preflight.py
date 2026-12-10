@@ -67,7 +67,7 @@ def validate(config: dict) -> list[str]:
         errors.append("APP_ORIGIN must be the real HTTPS site origin (no path, query, or fragment).")
     if not _https_origin(variables.get("MEDIA_ENGINE_URL"), allow_root_slash=True):
         errors.append("MEDIA_ENGINE_URL must be the real standard-port HTTPS engine origin (no path, query, or fragment).")
-    if "ADMIN_API_TOKEN" in variables or "MEDIA_ENGINE_TOKEN" in variables:
+    if {"ADMIN_API_TOKEN", "MEDIA_ENGINE_TOKEN"} & {str(key).upper() for key in variables}:
         errors.append("Secret tokens must be stored as Worker secrets, never in vars.")
 
     crons = config.get("triggers", {}).get("crons", [])
@@ -92,7 +92,7 @@ def self_test() -> None:
     invalid["vars"]["APP_ORIGIN"] = "https://studio.example.org/"
     assert any("APP_ORIGIN" in error for error in validate(invalid))
     invalid = copy.deepcopy(candidate)
-    invalid["vars"]["ADMIN_API_TOKEN"] = "must-not-be-here"
+    invalid["vars"]["admin_api_token"] = "must-not-be-here"
     assert any("Secret tokens" in error for error in validate(invalid))
     print("Deployment preflight self-test passed.")
 
