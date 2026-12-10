@@ -24,3 +24,6 @@ jobs:
       - name: Check Worker syntax
         working-directory: worker
         run: node --check src/index.js
+      - name: Validate D1 migrations with SQLite
+        working-directory: worker
+        run: python3 test/check_migrations.py
