@@ -85,3 +85,22 @@ test("provider routing is internal and fails closed without registry data", asyn
   }), env);
   assert.equal(unavailable.status, 503);
 });
+
+test("URL inspection blocks reserved, metadata, and IPv4-mapped IPv6 hosts", async () => {
+  const targets = [
+    "https://127.0.0.1/",
+    "https://10.2.3.4/",
+    "https://192.0.2.10/",
+    "https://198.51.100.20/",
+    "https://metadata.google.internal/",
+    "https://[::ffff:127.0.0.1]/"
+  ];
+  for (const url of targets) {
+    const response = await worker.fetch(new Request("https://api.example/api/v1/media/inspect", {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    }), env);
+    assert.equal(response.status, 400, `Expected blocked host: ${url}`);
+  }
+});
