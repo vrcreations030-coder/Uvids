@@ -39,7 +39,7 @@ Last updated: 2026-12-10 (guarded Worker and static Pages deployment workflows a
 - [x] Hourly deterministic operations report and CI workflow.
 - [x] Security, API, admin, and deployment documentation.
 - [x] Added a manually triggered production Worker deployment workflow: requires the explicit `DEPLOY` confirmation, production environment, config preflight, remote D1 migrations, then Worker deploy; never runs on push.
-- [x] Added a separate manually triggered Cloudflare Pages workflow; stages only the static runtime files and excludes Worker/engine/docs; requires a configured existing Pages project name and explicit `DEPLOY` confirmation.
+- [x] Added a separate manually triggered Cloudflare Pages workflow; stages only the static runtime files and excludes Worker/engine/docs; requires an existing Pages project name, deployed Worker origin, and explicit `DEPLOY` confirmation.
 
 ## Not deployed / not yet production-ready
 
@@ -54,7 +54,7 @@ Last updated: 2026-12-10 (guarded Worker and static Pages deployment workflows a
 
 ## Next steps
 
-- [ ] Configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), Pages project variable (`CLOUDFLARE_PAGES_PROJECT_NAME`), and optional required reviewers.
+- [ ] Configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), Pages project and Worker-origin variables (`CLOUDFLARE_PAGES_PROJECT_NAME`, `UVIDS_API_BASE`), and optional required reviewers.
 1. Create Cloudflare D1 database, R2 bucket, Queue, and dead-letter queue; use the exact resource IDs/names in `worker/wrangler.toml`.
 2. Apply migrations and set `ADMIN_API_TOKEN`, `MEDIA_ENGINE_TOKEN`, `APP_ORIGIN`, and `MEDIA_ENGINE_URL`.
 3. Host the Docker engine on dedicated compute behind protected HTTPS ingress/Cloudflare Tunnel, with strict outbound egress filtering.
