@@ -104,3 +104,13 @@ test("URL inspection blocks reserved, metadata, and IPv4-mapped IPv6 hosts", asy
     assert.equal(response.status, 400, `Expected blocked host: ${url}`);
   }
 });
+
+test("request body size is enforced even when Content-Length is absent", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/orchestrator/plan", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ task: "inspect", publicMedia: true, description: "x".repeat(9000) })
+  }), env);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "payload_too_large");
+});
