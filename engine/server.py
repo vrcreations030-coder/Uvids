@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import hmac
 import os
 import re
 import shutil
@@ -64,7 +65,7 @@ def validate_request(data: object, operation: str) -> tuple[dict | None, str | N
     if operation == "download" and data.get("rightsConfirmed") is not True:
         return None, "rights_confirmation_required"
     fmt = data.get("format", "best")
-    if fmt not in FORMATS:
+    if not isinstance(fmt, str) or fmt not in FORMATS:
         return None, "unsupported_format"
     return {"url": url, "format": fmt}, None
 
@@ -97,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _authorized(self) -> bool:
         supplied = self.headers.get("Authorization", "")
-        return bool(ENGINE_TOKEN) and supplied.startswith("Bearer ") and supplied[7:] == ENGINE_TOKEN
+        return bool(ENGINE_TOKEN) and supplied.startswith("Bearer ") and hmac.compare_digest(supplied[7:], ENGINE_TOKEN)
 
     def _body(self) -> dict | None:
         try:
@@ -203,13 +204,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Uvids-Job-Id", job_id)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        with file_path.open("rb") as handle:
-            shutil.copyfileobj(handle, self.wfile)
-        shutil.rmtree(job_dir, ignore_errors=True)
+        try:
+            with file_path.open("rb") as handle:
+                shutil.copyfileobj(handle, self.wfile)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            shutil.rmtree(job_dir, ignore_errors=True)
 
     def log_message(self, fmt: str, *args) -> None:
         # Never log request URLs, query strings, or authorization headers.
-        print(json.dumps({"event": "http_access", "path": self.path.split("?")[0], "message": fmt % args}))
+        print(json.dumps({"event": "http_access"}))
 
 
 if __name__ == "__main__":
