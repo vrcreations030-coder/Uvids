@@ -1,3 +1,5 @@
+import { createPlan } from "./orchestrator.js";
+
 const AGENTS = [
   ["master-commander", "Master Commander", "Plans and coordinates bounded tasks."],
   ["security-guardian", "Security Guardian", "Independent security and policy veto."],
@@ -82,7 +84,7 @@ export default {
       return json({ status: "ok", service: "uvids-pro-api", version: "v1", mediaProvidersConnected: 0, agentsOperational: 0 }, 200, headers);
     }
 
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan"];
     if (protectedPaths.includes(path)) {
       const expected = env.ADMIN_API_TOKEN;
       const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -91,6 +93,15 @@ export default {
 
     if (path === "/api/v1/agents" && request.method === "GET") {
       return json({ agents: AGENTS.map(([id, name, responsibility]) => ({ id, name, responsibility, status: "planned" })), operational: 0 }, 200, headers);
+    }
+
+    if (path === "/api/v1/orchestrator/plan" && request.method === "POST") {
+      const length = Number(request.headers.get("Content-Length") || 0);
+      if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+      if (!body || typeof body.task !== "string") return json({ error: "invalid_task" }, 400, headers);
+      return json(createPlan(body), 200, headers);
     }
 
     if (path === "/api/v1/platforms" && request.method === "GET") {
