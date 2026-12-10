@@ -41,5 +41,9 @@ jobs:
         run: python3 test/check_migrations.py
       - name: Check frontend JavaScript syntax
         run: python3 worker/test/check_frontend.py
+      - name: Validate isolated engine Compose configuration
+        run: |
+          cp engine/.env.example engine/.env
+          docker compose -f engine/compose.yaml config --quiet
       - name: Test isolated media engine validation
         run: python3 -m unittest discover -s engine -p "test_*.py" -v
