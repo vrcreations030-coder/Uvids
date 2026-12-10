@@ -24,8 +24,9 @@ Before running it, configure the GitHub `production` environment with:
 - Secret `CLOUDFLARE_API_TOKEN` (Cloudflare Pages:Edit permission for the target account).
 - Secret `CLOUDFLARE_ACCOUNT_ID`.
 - Variable `CLOUDFLARE_PAGES_PROJECT_NAME` (the exact existing Pages project name).
+- Variable `UVIDS_API_BASE` (the clean HTTPS origin of the already-deployed Worker, e.g. `https://uvids-pro-api.example.workers.dev`).
 
-The workflow is manual-only and requires typing exactly `DEPLOY`. It does not create a Pages project. Protect `/admin.html` with Cloudflare Access after publication. Do not run it until the project name and account are confirmed.
+The workflow is manual-only and requires typing exactly `DEPLOY`. It validates `UVIDS_API_BASE` and injects it into the public studio at build time. It does not create a Pages project. Protect `/admin.html` with Cloudflare Access after publication. Do not run it until the project name and account are confirmed.
 
 ## 2. Create Cloudflare resources
 
