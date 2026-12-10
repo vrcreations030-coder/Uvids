@@ -42,7 +42,7 @@ npx wrangler secret put ADMIN_API_TOKEN
 npx wrangler secret put MEDIA_ENGINE_TOKEN
 ```
 
-Set `APP_ORIGIN` to the exact HTTPS origin of the static studio and `MEDIA_ENGINE_URL` to the protected HTTPS origin of the isolated engine. `APP_ORIGIN` must not include a path or trailing slash.
+Set `APP_ORIGIN` to the exact HTTPS origin of the static studio and `MEDIA_ENGINE_URL` to the protected HTTPS origin of the isolated engine. `APP_ORIGIN` must not include a path or trailing slash. Optionally set `MAX_MEDIA_OUTPUT_BYTES` as a Worker variable (default: 1 GiB); Worker independently enforces this cap while streaming engine output to R2.
 
 After bindings, variables, and secrets are configured:
 
