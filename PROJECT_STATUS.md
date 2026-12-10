@@ -1,6 +1,6 @@
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-10 (guarded Worker and static Pages deployment workflows added)
+Last updated: 2026-12-10 (guarded staged Worker + static Pages deployment prepared)
 
 ## Verified milestone
 
@@ -39,7 +39,9 @@ Last updated: 2026-12-10 (guarded Worker and static Pages deployment workflows a
 - [x] Hourly deterministic operations report and CI workflow.
 - [x] Security, API, admin, and deployment documentation.
 - [x] Added a manually triggered production Worker deployment workflow: requires the explicit `DEPLOY` confirmation, production environment, config preflight, remote D1 migrations, then Worker deploy; never runs on push.
-- [x] Added a separate manually triggered Cloudflare Pages workflow; stages only the static runtime files and excludes Worker/engine/docs; requires an existing Pages project name, deployed Worker origin, and explicit `DEPLOY` confirmation.
+- [x] Added a separate manually triggered Cloudflare Pages workflow; stages only static runtime files, injects a validated Worker API origin, and excludes Worker/engine/docs; requires an existing Pages project name and explicit `DEPLOY` confirmation.
+- [x] Added a safe static-artifact builder and CI tests; no backend or engine source is uploaded to Pages.
+- [x] Worker deployment preflight supports a staged API-only release with no engine URL; media execution remains disabled until the protected engine is connected.
 
 ## Not deployed / not yet production-ready
 
@@ -54,17 +56,18 @@ Last updated: 2026-12-10 (guarded Worker and static Pages deployment workflows a
 
 ## Next steps
 
-- [ ] Configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), Pages project and Worker-origin variables (`CLOUDFLARE_PAGES_PROJECT_NAME`, `UVIDS_API_BASE`), and optional required reviewers.
-1. Create Cloudflare D1 database, R2 bucket, Queue, and dead-letter queue; use the exact resource IDs/names in `worker/wrangler.toml`.
-2. Apply migrations and set `ADMIN_API_TOKEN`, `MEDIA_ENGINE_TOKEN`, `APP_ORIGIN`, and `MEDIA_ENGINE_URL`.
-3. Host the Docker engine on dedicated compute behind protected HTTPS ingress/Cloudflare Tunnel, with strict outbound egress filtering.
-4. Open `/admin.html`, connect using the Worker URL and internal token, register only individually reviewed platform/operation/format capabilities, then run engine health check.
-5. Perform controlled end-to-end tests for metadata inspection, authorized download, private output retrieval, expiry cleanup, and failure paths.
-6. Only after those gates pass, connect transcript/creator/visual providers and decide whether to enable public user access.
+1. Create the Cloudflare D1 database, R2 bucket, media Queue, and dead-letter Queue; record the real D1 ID.
+2. Create/confirm the Cloudflare Pages project so its exact `.pages.dev` origin is known; configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and variables (`CLOUDFLARE_PAGES_PROJECT_NAME`, `UVIDS_API_BASE`).
+3. Populate `worker/wrangler.toml` from the example with the real D1 ID, bindings, and `APP_ORIGIN`. `MEDIA_ENGINE_URL` can be omitted for the first API-only deployment.
+4. Set `ADMIN_API_TOKEN` as a Cloudflare Worker secret; run **Actions → Deploy Uvids Worker → Run workflow** and type `DEPLOY`.
+5. Run **Actions → Deploy Uvids Static Studio → Run workflow** and type `DEPLOY`; then protect `/admin.html` with Cloudflare Access.
+6. Host the Docker engine on dedicated compute with protected HTTPS ingress and strict outbound egress firewall; then add `MEDIA_ENGINE_URL` and matching `MEDIA_ENGINE_TOKEN`, and redeploy the Worker.
+7. Register only individually reviewed platform/operation/format capabilities and run controlled inspection, authorized-download, private-output, expiry, retry, and failure-path tests.
+8. Only after these gates pass, connect transcript/creator/visual providers and decide whether to enable public user access.
 
 ## Last checkpoint
 
-- Latest code validation: CI runs `48555997418` and `48556009035` successful.
-- Last verified automated counts: 58 Worker tests, 18 engine tests, 18 required migration tables, and 21 seeded platform IDs; Wrangler template/preflight, Compose validation, and Docker image build passed.
-- Latest security fix: private/loopback engine destination rejection, covered by Worker regression tests; latest CI runs `48555997418` and `48556009035` both passed.
+- Latest verified CI run: `48568609179` successful (includes Worker tests, migration/config validation, both manual deployment workflow guards, Pages artifact self-test, frontend checks, Docker build, and engine tests).
+- Last verified automated counts: 58 Worker tests, 18 engine tests, 18 required migration tables, and 21 seeded platform IDs; Wrangler template/preflight, both deployment workflow guards, static Pages artifact self-test, Compose validation, and Docker image build passed.
+- Latest deployment prep: manual Worker and static Pages workflows are guarded by exact `DEPLOY` confirmation and production environment. API-only first deployment is supported; media execution remains off until engine setup.
 - Next milestone is infrastructure-backed end-to-end verification; this requires real Cloudflare resources and a protected engine host. No production deployment or paid resource has been created.
