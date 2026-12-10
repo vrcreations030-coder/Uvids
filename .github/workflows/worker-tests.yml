@@ -10,6 +10,7 @@ on:
       - "manifest.webmanifest"
       - "sw.js"
       - "favicon.svg"
+      - "_headers"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
