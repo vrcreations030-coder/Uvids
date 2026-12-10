@@ -1,0 +1,54 @@
+# Uvids PRO — Project Status
+
+Last updated: 2026-12-10
+
+## Verified milestone
+
+<badge>Repository source + CI foundation</badge>
+
+- GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
+- Latest verified CI run: `48539106505` — successful.
+- Automated validation: 42/42 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; workspace/admin frontend scripts passed syntax checks; 7/7 isolated engine tests passed.
+- These checks validate repository code, not a live Cloudflare deployment.
+
+## Completed in source
+
+- [x] Responsive warm-light Uvids workspace and PWA shell.
+- [x] Private admin console at `/admin.html`; bearer token is not persisted and is cleared on page exit.
+- [x] Worker API foundation with internal-only bearer auth and exact-origin CORS.
+- [x] Security Guardian policy gate; public-media and rights-confirmation attestations.
+- [x] Platform registry with 21 recognized platform IDs; catalog entries do not imply download support.
+- [x] D1 migrations for jobs, agent tasks/activity, provider/platform capability records, audit, reports, queue outbox, and private output metadata.
+- [x] Durable job creation, idempotency, cancellation of queued jobs, Queue dispatch/consumer, and fail-closed provider selection.
+- [x] Real task-stage status/activity persistence for the current inspect/download pipeline.
+- [x] Isolated Docker engine using yt-dlp and FFmpeg; fixed output presets, input allowlist, DNS public-address check, no cookies/netrc, rights confirmation, output/time limits.
+- [x] Private R2 output metadata and authenticated download proxy with 24-hour expiry/cleanup path.
+- [x] Admin capability attestation endpoint and engine health recording.
+- [x] Hourly deterministic operations report and CI workflow.
+- [x] Security, API, admin, and deployment documentation.
+
+## Not deployed / not yet production-ready
+
+- [ ] Cloudflare D1, R2, Queues, Worker variables/secrets, and Cron resources have not been created or connected.
+- [ ] The isolated media engine has not been hosted or connected to the Worker.
+- [ ] Host/network egress firewall is not deployed. This is mandatory before production engine use because extractors may follow redirects/CDN hosts.
+- [ ] No platform capability has been reviewed and registered; therefore provider routing should return no eligible provider by default.
+- [ ] No independent LLM agents are running. Agent activity currently represents deterministic pipeline stages; transcript, creator-pack, and visual agents are not connected.
+- [ ] No public anonymous job submission or public developer API. The initial access model remains internal/admin-only.
+- [ ] No full user sessions/RBAC, global rate limits, per-user quotas, or abuse monitoring.
+- [ ] No live end-to-end media download has been performed.
+
+## Next steps
+
+1. Create Cloudflare D1 database, R2 bucket, Queue, and dead-letter queue; use the exact resource IDs/names in `worker/wrangler.toml`.
+2. Apply migrations and set `ADMIN_API_TOKEN`, `MEDIA_ENGINE_TOKEN`, `APP_ORIGIN`, and `MEDIA_ENGINE_URL`.
+3. Host the Docker engine on dedicated compute behind protected HTTPS ingress/Cloudflare Tunnel, with strict outbound egress filtering.
+4. Open `/admin.html`, connect using the Worker URL and internal token, register only individually reviewed platform/operation/format capabilities, then run engine health check.
+5. Perform controlled end-to-end tests for metadata inspection, authorized download, private output retrieval, expiry cleanup, and failure paths.
+6. Only after those gates pass, connect transcript/creator/visual providers and decide whether to enable public user access.
+
+## Last checkpoint
+
+- Latest code validation: CI run `48539106505` successful.
+- Last verified automated counts: 42 Worker tests, 7 engine validation tests.
+- Next coding focus: improve per-stage retries/circuit breaker and complete user-session/RBAC design only after infrastructure is available.
