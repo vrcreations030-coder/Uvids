@@ -31,7 +31,7 @@ From the `worker` directory, apply every migration to the remote D1 database:
 npx wrangler d1 migrations apply uvids-pro --remote
 ```
 
-Do not deploy with placeholder database IDs or uncreated resource bindings.
+Do not deploy with placeholder database IDs or uncreated resource bindings. After populating `worker/wrangler.toml`, run `python3 worker/test/deployment_preflight.py worker/wrangler.toml` from the repository root. This catches missing bindings, placeholder origins, non-standard engine ports/paths, and secrets accidentally placed in `vars`; it cannot confirm that Cloudflare resources exist.
 
 ## 3. Worker secrets and deployment
 
