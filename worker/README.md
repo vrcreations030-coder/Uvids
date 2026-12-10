@@ -1,23 +1,69 @@
-# Worker API foundation
+# Uvids PRO Worker API
+
+## What is implemented in source
+
+- Public `GET /api/v1/health` — reports configuration flags and the count of eligible, healthy provider records.
+- Internal bearer-token API for catalog, job management, provider routing, capability attestation, and operations.
+- D1 schema migrations for jobs, agent tasks/activity, provider/platform capabilities, audit events, reports, dispatch outbox, and private output metadata.
+- Queue consumer for the current `inspect` and `download` job pipeline.
+- R2 private output storage with a 24-hour expiry record and scheduled cleanup.
+- Isolated engine HTTP bridge using the server-configured HTTPS URL and a Worker secret.
+- Internal admin console at the frontend `/admin.html`.
 
 ## Routes
-- GET /api/v1/health — public, non-sensitive service status.
-- GET /api/v1/agents — internal token required; returns the ten planned agent definitions.
-- GET /api/v1/platforms — internal token required; lists declared platform domains and adapter connection state.
-- POST /api/v1/media/inspect — internal token required; validates URL syntax and basic host policy only. It does not fetch media or resolve DNS.
+
+- `GET /api/v1/health` — public, non-sensitive readiness/configuration summary.
+- `GET /api/v1/agents` — internal; planned agent catalog.
+- `GET /api/v1/platforms` — internal; recognized platform catalog, not a guarantee of support.
+- `GET /api/v1/ops/summary` — internal; aggregate counts, D1 required.
+- `POST /api/v1/orchestrator/plan` — internal; policy-gated plan only.
+- `POST /api/v1/jobs` — internal; validates and persists inspect/download jobs.
+- `GET /api/v1/jobs/:id` — internal; job, task states, activity, metadata, and output metadata.
+- `POST /api/v1/jobs/:id/cancel` — internal; cancels queued jobs only.
+- `GET /api/v1/jobs/:id/download` — internal; proxies a private R2 object after expiry checks.
+- `POST /api/v1/providers/route` — internal; exact capability eligibility check.
+- `POST /api/v1/admin/provider-capabilities` — internal; records a human-reviewed capability attestation.
+- `GET /api/v1/engine/health` — internal; checks the configured engine and records provider health.
+- `POST /api/v1/media/engine/inspect` — internal; capability-gated metadata inspection, no download.
+- `GET /api/v1/reports/hourly/latest` — internal; deterministic scheduled operations report.
 
 ## Required deployment configuration
-- Set APP_ORIGIN to the exact frontend origin before enabling browser calls.
-- Set ADMIN_API_TOKEN as a Worker secret. Never put it in source code or frontend JavaScript.
-- Keep the Worker private to the intended frontend/admin origin and add proper authentication/session management before production.
 
-## Important limitations
-This is a gateway foundation, not a production media downloader. Platform adapters, DNS-aware SSRF protection for outbound fetches, user sessions/RBAC, D1, Queues, R2, Durable Objects, provider health, agent execution, and telemetry are not implemented yet. The URL inspection endpoint performs no outbound network request, so it cannot claim that a URL is downloadable.
+1. Create D1 database and apply every migration in `migrations/`.
+2. Configure D1 binding `DB`.
+3. Create R2 bucket and bind it as `MEDIA_BUCKET`.
+4. Create Cloudflare Queue and bind producer/consumer as `MEDIA_JOBS_QUEUE`.
+5. Set Worker secret `ADMIN_API_TOKEN`.
+6. Set Worker secret `MEDIA_ENGINE_TOKEN`.
+7. Set Worker variables `MEDIA_ENGINE_URL` (HTTPS) and `APP_ORIGIN` (exact frontend origin).
+8. Deploy the separate engine on dedicated compute behind protected HTTPS ingress.
 
-## Local syntax check
-Run `npx wrangler deploy --dry-run` from this directory after installing Wrangler in a development environment. Do not deploy until required secrets and origin are configured.
+See [Admin and deployment guide](../docs/ADMIN_GUIDE.md) for the ordered setup.
 
+## Current execution boundary
 
-## Hourly report scheduler
+Only `inspect` and `download` have an engine adapter path. `transcribe` and `creator_pack` are planned tasks and will fail closed as adapter-not-connected. Agent roles are not independent LLM agents; the current queue worker records deterministic pipeline stage states. No agent is marked operational.
 
-The Worker has an hourly Cron Trigger. With a D1 `DB` binding and migrations applied, it stores a deterministic operational snapshot in `hourly_reports`. This is not yet an AI Secretary or outbound notification system.
+Provider/platform capability tables are not seeded as eligible. An admin must review official terms and technical evidence for each exact platform, operation, and format before using the attestation endpoint. This is a human statement, not an automated legal review.
+
+## Security and known gaps
+
+- Internal API uses a bootstrap bearer token, not complete end-user sessions/RBAC.
+- Public anonymous job creation and public developer API are disabled.
+- No global rate limiter or abuse detection is active.
+- URL allowlisting and DNS checks in the engine do not fully constrain yt-dlp redirects, manifests, or CDN requests. Use host/network egress firewall rules that block private, loopback, link-local, reserved, and metadata ranges.
+- The rights checkbox is user attestation, not proof of ownership or permission.
+- Do not enable a provider capability unless current platform/provider terms and the exact operation have been reviewed.
+
+## Local checks
+
+From this directory:
+
+```sh
+npm test
+node --check src/index.js
+python3 test/check_migrations.py
+python3 test/check_frontend.py
+```
+
+The repository CI runs these checks plus the isolated engine validation tests. Passing CI does not mean Cloudflare resources or media providers are deployed.
