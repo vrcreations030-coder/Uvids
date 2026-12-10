@@ -1,7 +1,7 @@
 import { reviewRequest } from "./security-guardian.js";
 
 const TASK_PLANS = {
-  inspect: ["security-guardian", "platform-intelligence"],
+  inspect: ["security-guardian", "platform-intelligence", "api-router"],
   download: ["security-guardian", "platform-intelligence", "api-router", "media-extraction", "media-processing"],
   transcribe: ["security-guardian", "platform-intelligence", "api-router", "transcript-ai"],
   creator_pack: ["security-guardian", "platform-intelligence", "transcript-ai", "creator-ai", "visual-intelligence"]
