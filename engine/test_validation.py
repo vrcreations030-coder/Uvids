@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ["UVIDS_ALLOWED_DOMAINS"] = "example.com"
-spec = importlib.util.spec_from_file_location("uvids_engine", os.path.join(os.path.dirname(__file__), "..", "server.py"))
+spec = importlib.util.spec_from_file_location("uvids_engine", os.path.join(os.path.dirname(__file__), "server.py"))
 engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
 
