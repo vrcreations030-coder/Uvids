@@ -30,9 +30,10 @@ OUTPUT_ROOT = Path(os.environ.get("UVIDS_OUTPUT_DIR", "/tmp/uvids-media")).resol
 OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
 
 FORMATS = {
-    "best": "bv*+ba/b",
-    "mp4": "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b",
-    "audio": "ba/b",
+    "Original quality": "bv*+ba/b",
+    "1080p": "bv*[height<=1080]+ba/b[height<=1080]",
+    "720p": "bv*[height<=720]+ba/b[height<=720]",
+    "Audio · MP3": "ba/b",
 }
 
 
@@ -175,14 +176,18 @@ class Handler(BaseHTTPRequestHandler):
         job_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
         output = str(job_dir / "%(id)s-%(title).80B.%(ext)s")
         try:
-            result = run_ytdlp([
+            download_args = [
                 "--format", FORMATS[request["format"]],
-                "--merge-output-format", "mp4",
                 "--max-filesize", str(MAX_FILE_BYTES),
                 "--paths", str(job_dir),
-                "--output", output,
-                request["url"]
-            ])
+                "--output", output
+            ]
+            if request["format"] == "Audio · MP3":
+                download_args.extend(["--extract-audio", "--audio-format", "mp3"])
+            else:
+                download_args.extend(["--merge-output-format", "mp4"])
+            download_args.append(request["url"])
+            result = run_ytdlp(download_args)
         except subprocess.TimeoutExpired:
             shutil.rmtree(job_dir, ignore_errors=True)
             self._json(504, {"error": "download_timeout"})
