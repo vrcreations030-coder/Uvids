@@ -385,7 +385,7 @@ export default {
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
     const downloadPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/download$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     const isProtectedJobDownload = Boolean(downloadPath) && request.method === "GET";
@@ -393,6 +393,34 @@ export default {
       const expected = env.ADMIN_API_TOKEN;
       const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!expected || !secureEqual(supplied, expected)) return unauthorized();
+    }
+
+    if (path === "/api/v1/admin/provider-capabilities" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const parsed = await readJsonLimited(request, 4096);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
+      const platform = PLATFORMS.find(item => item.id === body?.platformId);
+      const allowedFormats = body?.operation === "inspect" ? ["metadata"] : ["Original quality", "1080p", "720p", "Audio · MP3"];
+      if (!platform || !["inspect", "download"].includes(body?.operation) || body?.accessMode !== "public_page" || !allowedFormats.includes(body?.format) || body?.termsReviewed !== true || body?.capabilityVerified !== true || typeof body?.evidenceUrl !== "string" || body.evidenceUrl.length > 2048) {
+        return json({ error: "invalid_capability_attestation", message: "A catalogued platform, supported public-page operation/format, explicit review confirmations, and HTTPS evidence URL are required." }, 400, headers);
+      }
+      let evidence;
+      try { evidence = new URL(body.evidenceUrl); } catch { return json({ error: "invalid_evidence_url" }, 400, headers); }
+      if (evidence.protocol !== "https:" || evidence.username || evidence.password) return json({ error: "invalid_evidence_url" }, 400, headers);
+      const now = new Date().toISOString();
+      const providerId = "uvids-isolated-engine";
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO provider_registry (id, display_name, adapter_key, status, allowed_operations_json, terms_reviewed_at, created_at, updated_at) VALUES (?, 'Uvids Isolated Media Engine', ?, 'configured', ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = 'configured', allowed_operations_json = excluded.allowed_operations_json, terms_reviewed_at = excluded.terms_reviewed_at, updated_at = excluded.updated_at")
+          .bind(providerId, providerId, JSON.stringify(["inspect", "download"]), now, now, now),
+        env.DB.prepare("INSERT INTO platform_capabilities (id, platform_id, operation, access_mode, format, status, evidence_url, verified_at) VALUES (?, ?, ?, 'public_page', ?, 'eligible', ?, ?) ON CONFLICT(platform_id, operation, access_mode, format) DO UPDATE SET status = 'eligible', evidence_url = excluded.evidence_url, verified_at = excluded.verified_at")
+          .bind(crypto.randomUUID(), platform.id, body.operation, body.format, body.evidenceUrl, now),
+        env.DB.prepare("INSERT INTO provider_capabilities (id, provider_id, platform_id, operation, access_mode, format, status, evidence_url, verified_at) VALUES (?, ?, ?, ?, 'public_page', ?, 'eligible', ?, ?) ON CONFLICT(provider_id, platform_id, operation, access_mode, format) DO UPDATE SET status = 'eligible', evidence_url = excluded.evidence_url, verified_at = excluded.verified_at")
+          .bind(crypto.randomUUID(), providerId, platform.id, body.operation, body.format, body.evidenceUrl, now),
+        env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, 'provider.capability_attested', ?, ?, ?)")
+          .bind(crypto.randomUUID(), providerId, JSON.stringify({ platformId: platform.id, operation: body.operation, format: body.format, evidenceHost: evidence.hostname, adminAttested: true }), now)
+      ]);
+      return json({ saved: true, providerId, platform: platform.id, operation: body.operation, format: body.format, state: "awaiting_engine_health_check", warning: "The admin attestation records evidence but does not independently verify platform terms or legal permission." }, 201, headers);
     }
 
     if (path === "/api/v1/engine/health" && request.method === "GET") {
@@ -405,10 +433,24 @@ export default {
         return json({ configured: true, connected: false, reason: "invalid_engine_url" }, 503, headers);
       }
       try {
+        const startedAt = Date.now();
         const response = await fetch(new URL("/health", engineUrl), { signal: AbortSignal.timeout(5000), headers: { "Accept": "application/json" } });
         if (!response.ok) return json({ configured: true, connected: false, reason: "engine_unhealthy", upstreamStatus: response.status }, 502, headers);
         const data = await response.json();
-        return json({ configured: true, connected: data.status === "ok" && data.executionEnabled === true, engine: data }, 200, headers);
+        const healthy = data.status === "ok" && data.executionEnabled === true;
+        if (env.DB) {
+          const provider = await env.DB.prepare("SELECT id, terms_reviewed_at FROM provider_registry WHERE adapter_key = 'uvids-isolated-engine'").first().catch(() => null);
+          if (provider) {
+            const now = new Date().toISOString();
+            await env.DB.batch([
+              env.DB.prepare("UPDATE provider_registry SET status = ?, last_health_at = ?, updated_at = ? WHERE id = ?")
+                .bind(healthy && provider.terms_reviewed_at ? "healthy" : "degraded", now, now, provider.id),
+              env.DB.prepare("INSERT INTO provider_health_logs (id, provider_id, status, latency_ms, http_status, error_code, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .bind(crypto.randomUUID(), provider.id, healthy ? "healthy" : "degraded", Date.now() - startedAt, response.status, healthy ? null : "engine_not_ready", now)
+            ]);
+          }
+        }
+        return json({ configured: true, connected: healthy, engine: data }, 200, headers);
       } catch {
         return json({ configured: true, connected: false, reason: "engine_unreachable" }, 502, headers);
       }
