@@ -70,7 +70,7 @@ const env = { ADMIN_API_TOKEN: token, DB: new FakeD1() };
 
 test("creates a durable queued job and planned agent tasks", async () => {
   const response = await worker.fetch(new Request("https://api.example/api/v1/jobs", {
-    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true })
+    method: "POST", headers, body: JSON.stringify({ task: "inspect", publicMedia: true, url: "https://youtube.com/watch?v=abc" })
   }), env);
   const body = await response.json();
   assert.equal(response.status, 201);
@@ -106,7 +106,7 @@ test("job status returns the persisted job and ordered agent tasks", async () =>
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.job.id, job.id);
-  assert.equal(body.tasks.length, 2);
+  assert.equal(body.tasks.length, 3);
 });
 
 test("queued job cancellation updates job and pending agent tasks", async () => {
