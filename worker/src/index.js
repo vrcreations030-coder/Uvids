@@ -165,13 +165,32 @@ export default {
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel) {
       const expected = env.ADMIN_API_TOKEN;
       const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!expected || !secureEqual(supplied, expected)) return unauthorized();
+    }
+
+    if (path === "/api/v1/engine/health" && request.method === "GET") {
+      if (!env.MEDIA_ENGINE_URL) return json({ configured: false, connected: false, reason: "media_engine_url_missing" }, 200, headers);
+      let engineUrl;
+      try {
+        engineUrl = new URL(env.MEDIA_ENGINE_URL);
+        if (engineUrl.protocol !== "https:" || engineUrl.username || engineUrl.password) throw new Error("invalid_engine_url");
+      } catch {
+        return json({ configured: true, connected: false, reason: "invalid_engine_url" }, 503, headers);
+      }
+      try {
+        const response = await fetch(new URL("/health", engineUrl), { signal: AbortSignal.timeout(5000), headers: { "Accept": "application/json" } });
+        if (!response.ok) return json({ configured: true, connected: false, reason: "engine_unhealthy", upstreamStatus: response.status }, 502, headers);
+        const data = await response.json();
+        return json({ configured: true, connected: data.status === "ok" && data.executionEnabled === true, engine: data }, 200, headers);
+      } catch {
+        return json({ configured: true, connected: false, reason: "engine_unreachable" }, 502, headers);
+      }
     }
 
     if (path === "/api/v1/agents" && request.method === "GET") {
