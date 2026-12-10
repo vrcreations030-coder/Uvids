@@ -85,9 +85,11 @@ export default {
     }
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
+    const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
     const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
-    if (protectedPaths.includes(path) || isProtectedJobRead) {
+    const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
+    if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel) {
       const expected = env.ADMIN_API_TOKEN;
       const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!expected || !secureEqual(supplied, expected)) return unauthorized();
@@ -180,7 +182,31 @@ export default {
       return json({ accepted: true, executionStarted: false, job: { id, taskType: body.task, state: "queued", createdAt: now }, tasks: plan.tasks }, 201, headers);
     }
 
-    if (jobPath && request.method === "GET") {
+
+    if (cancelPath && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const jobId = cancelPath[1];
+      const current = await env.DB.prepare("SELECT id, state FROM media_jobs WHERE id = ?").bind(jobId).first();
+      if (!current) return json({ error: "job_not_found" }, 404, headers);
+      if (current.state === "cancelled") return json({ job: current, alreadyCancelled: true }, 200, headers);
+      if (current.state !== "queued") {
+        return json({ error: "job_not_cancellable", state: current.state, message: "Only queued jobs can be cancelled before execution." }, 409, headers);
+      }
+      const now = new Date().toISOString();
+      const changed = await env.DB.prepare("UPDATE media_jobs SET state = 'cancelled', updated_at = ? WHERE id = ? AND state = 'queued'")
+        .bind(now, jobId).run();
+      if (!changed.meta || changed.meta.changes !== 1) {
+        const latest = await env.DB.prepare("SELECT id, state FROM media_jobs WHERE id = ?").bind(jobId).first();
+        return json({ error: "job_state_changed", job: latest || null }, 409, headers);
+      }
+      await env.DB.batch([
+        env.DB.prepare("UPDATE agent_tasks SET state = 'skipped', updated_at = ? WHERE job_id = ? AND state IN ('planned','queued')").bind(now, jobId),
+        env.DB.prepare("INSERT INTO audit_logs (id, event_type, subject_id, detail_json, created_at) VALUES (?, 'job.cancelled', ?, '{}', ?)")
+          .bind(crypto.randomUUID(), jobId, now)
+      ]);
+      return json({ job: { id: jobId, state: "cancelled", updatedAt: now } }, 200, headers);
+    }
+\n    if (jobPath && request.method === "GET") {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
       const job = await env.DB.prepare("SELECT id, task_type, state, policy_code, created_at, updated_at FROM media_jobs WHERE id = ?")
         .bind(jobPath[1]).first();
