@@ -85,7 +85,7 @@ export default {
     }
 
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     if (protectedPaths.includes(path) || isProtectedJobRead) {
       const expected = env.ADMIN_API_TOKEN;
@@ -111,7 +111,29 @@ export default {
     }
 
 
-    if (path === "/api/v1/jobs" && request.method === "POST") {
+
+    if (path === "/api/v1/ops/summary" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const [jobs, tasks, providers, platforms, security] = await Promise.all([
+        env.DB.prepare("SELECT state, COUNT(*) AS total FROM media_jobs GROUP BY state").all(),
+        env.DB.prepare("SELECT state, COUNT(*) AS total FROM agent_tasks GROUP BY state").all(),
+        env.DB.prepare("SELECT status, COUNT(*) AS total FROM provider_registry GROUP BY status").all(),
+        env.DB.prepare("SELECT status, COUNT(*) AS total FROM platform_registry GROUP BY status").all(),
+        env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= datetime('now', '-24 hours') GROUP BY severity").all()
+      ]);
+      return json({
+        generatedAt: new Date().toISOString(),
+        jobs: jobs.results || [],
+        agentTasks: tasks.results || [],
+        providers: providers.results || [],
+        platforms: platforms.results || [],
+        securityEventsLast24Hours: security.results || [],
+        agentsOperational: 0,
+        mediaExecutionEnabled: false,
+        publicDeveloperApiEnabled: false
+      }, 200, headers);
+    }
+\n    if (path === "/api/v1/jobs" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_not_configured", message: "The D1 binding is not configured yet; no job was created." }, 503, headers);
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 8192) return json({ error: "payload_too_large" }, 413, headers);
