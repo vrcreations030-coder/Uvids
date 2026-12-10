@@ -1,6 +1,6 @@
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-10 (latest security hardening)
+Last updated: 2026-12-10 (manual deployment workflow added)
 
 ## Verified milestone
 
@@ -38,6 +38,7 @@ Last updated: 2026-12-10 (latest security hardening)
 - [x] Admin page marked noindex; deployment guide requires Cloudflare Access on the static admin route.
 - [x] Hourly deterministic operations report and CI workflow.
 - [x] Security, API, admin, and deployment documentation.
+- [x] Added a manually triggered production Worker deployment workflow: requires the explicit `DEPLOY` confirmation, production environment, config preflight, remote D1 migrations, then Worker deploy; never runs on push.
 
 ## Not deployed / not yet production-ready
 
@@ -52,6 +53,7 @@ Last updated: 2026-12-10 (latest security hardening)
 
 ## Next steps
 
+- [ ] Configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and optional required reviewers.
 1. Create Cloudflare D1 database, R2 bucket, Queue, and dead-letter queue; use the exact resource IDs/names in `worker/wrangler.toml`.
 2. Apply migrations and set `ADMIN_API_TOKEN`, `MEDIA_ENGINE_TOKEN`, `APP_ORIGIN`, and `MEDIA_ENGINE_URL`.
 3. Host the Docker engine on dedicated compute behind protected HTTPS ingress/Cloudflare Tunnel, with strict outbound egress filtering.
