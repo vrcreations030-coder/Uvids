@@ -2,7 +2,7 @@
 <html lang="en" data-api-base="">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7f7f4"><meta name="description" content="Uvids PRO — public media workspace and creator studio.">
+<meta name="theme-color" content="#f7f7f4"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="Uvids PRO — public media workspace and creator studio.">
 <title>Uvids PRO — Media, Made Simple</title>
 <style>
 :root{--bg:#f7f7f4;--paper:#fff;--ink:#171717;--muted:#77766f;--line:#e9e7e1;--orange:#f36b32;--orange2:#fff0e9;--green:#187b55;--shadow:0 18px 55px #2520160c}
@@ -35,6 +35,7 @@ main{padding:46px 0 70px}.eyebrow{color:var(--orange);font-size:11px;letter-spac
 <footer class="footer"><span>© 2026 UVIDS PRO · BASARI INFOTECH</span><span>Public media only · Respect creators and platform rules</span></footer>
 </div>
 <script>
+if ("serviceWorker" in navigator && location.protocol === "https:") { window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }
 const $=s=>document.querySelector(s);let mode="video",format="Original quality";
 const rawApiBase=document.documentElement.dataset.apiBase.trim();
 const apiBase=rawApiBase.endsWith("/")?rawApiBase.slice(0,-1):rawApiBase;
