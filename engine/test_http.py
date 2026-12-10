@@ -64,7 +64,7 @@ class EngineHttpTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertEqual(json.loads(raw)["error"], "unauthorized")
 
-    @patch.object(engine.socket, "getaddrinfo", return_value=[(None, None, None, None, ("93.184.216.34", 443))])
+    @patch.object(engine, "validate_public_url", return_value=("https://media.example.com/watch/1", None))
     def test_download_endpoint_requires_rights_confirmation(self, _dns):
         status, raw = self.post("/v1/download", {
             "url": "https://media.example.com/watch/1", "format": "720p", "rightsConfirmed": False
