@@ -3,7 +3,7 @@
 ## Access boundaries
 - Initial API audience: internal/admin only.
 - Public developer API: future-compatible, disabled by default.
-- Public media only. No DRM circumvention, private-content extraction, credential/session reuse, or access-control bypass.
+- Public media only, plus explicit user rights confirmation for processing tasks. No DRM circumvention, private-content extraction, credential/session reuse, or access-control bypass.
 - Security Guardian is an independent policy gate. The Master Commander cannot override a deny decision.
 
 ## Runtime domains
