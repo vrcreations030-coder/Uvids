@@ -505,7 +505,7 @@ export default {
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
     const downloadPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/download$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     const isProtectedJobDownload = Boolean(downloadPath) && request.method === "GET";
