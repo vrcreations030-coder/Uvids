@@ -85,6 +85,77 @@ body:after{content:"";position:fixed;z-index:-1;pointer-events:none;width:42vw;h
 @media(max-width:680px){.glass{border-radius:20px}.platform:hover,.platform.active{transform:translateY(-2px)}.hero:before{width:100vw;height:300px}}
 @media(prefers-reduced-motion:reduce){body:before,body:after,.hero:before,.gradient,.brandmark,.kicker i,.orbital,.core{animation:none!important}}
 
+
+/* UVIDS PRO — DARK GLASS FINISH / production UI polish */
+:root{--bg:#070a12;--panel:#101727;--panel2:#172238;--ink:#f4f7ff;--muted:#9ba9c4;--line:#34445f;--red:#a995ff;--red2:#7159d6;--pink:#64dce8;--green:#66e2c6;--gold:#e9d18b;--radius:22px}
+html{background:#070a12}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#7460c52d,transparent 42%),radial-gradient(ellipse at 100% 30%,#38b9ce16,transparent 32%),linear-gradient(180deg,#080c17,#070a12 72%);color:#f4f7ff}
+::selection{background:#8e7aff66;color:#fff}
+.topbar{background:rgba(7,10,18,.78);border-bottom:1px solid #b8c9f022;box-shadow:0 8px 35px #0005}
+.brand{letter-spacing:-.8px}.brandmark{border:1px solid #ffffff55}
+.navlinks a{transition:color .2s}.navlinks a:hover{color:#9feaf0}
+.api-pill{border:1px solid #9eadd12b;background:linear-gradient(120deg,#ffffff0d,#ffffff03);box-shadow:inset 0 1px #ffffff16}
+.admin{border:1px solid #a995ff55;background:linear-gradient(130deg,#a995ff22,#4dcddd12);color:#e6e0ff;box-shadow:inset 0 1px #ffffff24,0 5px 18px #0004}
+.hero{padding-top:68px}.hero:before{pointer-events:none}
+.kicker{font-weight:500}.hero p{line-height:1.9}
+.section-label{color:#93a2c1}.section-label:after{background:linear-gradient(90deg,#9f8aff55,transparent)}
+.platforms{gap:11px;margin-top:28px;margin-bottom:18px}
+.platform{min-height:83px;border-radius:17px;color:#bdc8df;position:relative;isolation:isolate;overflow:hidden}
+.platform:before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;background:radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--platform-accent,#9d83ff) 32%,transparent),transparent 70%);transition:opacity .3s}
+.platform:hover:before,.platform.active:before{opacity:1}
+.platform.active{color:#fff}
+.picon{width:34px;height:34px}
+.studio{gap:16px;align-items:stretch}
+.glass{border:1px solid #a9bce32b;background:linear-gradient(145deg,rgba(28,39,62,.82),rgba(13,20,34,.88));box-shadow:0 24px 70px #0008,inset 0 1px 0 #ffffff20,inset 0 -1px 0 #ffffff08;backdrop-filter:blur(28px) saturate(155%);-webkit-backdrop-filter:blur(28px) saturate(155%)}
+.glass:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,#ffffff13,transparent 22%,transparent 76%,#9c8aff0c)}
+.workspace{padding:26px}
+.side{padding:23px}
+.cardtop h2{font-size:16px;letter-spacing:-.5px}.cardtop p{color:#98a7c2}
+.tag{border:1px solid #93a8d53b;background:#ffffff09;color:#b8c9e8}
+.inputbox{min-height:66px;border-radius:17px;border:1px solid color-mix(in srgb,var(--platform-accent,#9d83ff) 60%,#9caed0);background:linear-gradient(110deg,color-mix(in srgb,var(--platform-accent,#9d83ff) 15%,#131b2d),#0a1020 55%,#111a2c);box-shadow:inset 0 1px 0 #ffffff25,inset 0 -10px 25px #0008,0 0 25px var(--platform-glow);position:relative}
+.inputbox input{color:#f7f8ff;font-size:13px}.inputbox input::placeholder{color:#8190ad}
+.linkicon{font-size:20px}.primary{border-radius:12px;padding:13px 18px;background:linear-gradient(115deg,#a995ff,#7960df 54%,#35bccc);box-shadow:0 8px 25px #7860dc55,inset 0 1px 0 #ffffffa8}
+.primary:active{transform:translateY(1px) scale(.985)}
+.micro{color:#8291af}.micro b{color:#d7e0f5}
+.formatrow{color:#d2dbef}.formatrow small{color:#8392b0}
+.chip{border:1px solid #9eadd12c;background:linear-gradient(145deg,#ffffff0d,#ffffff03);color:#b5c1d9;border-radius:10px;transition:.25s}
+.chip:hover{border-color:#9d8bff88;color:#fff}
+.chip.sel{border-color:#a995ff99;background:linear-gradient(120deg,#a995ff2d,#43d0dc1b);color:#e5ddff}
+.message,.result{border:1px solid #9eadd12c;background:linear-gradient(145deg,#ffffff0c,#ffffff04);border-radius:15px}
+.message.good{border-color:#66e2c66b;background:#66e2c610;color:#8cf0dc}
+.message.warn{border-color:#e9d18b66;background:#e9d18b0d;color:#f0dfa9}
+.message.bad{border-color:#ff829766;background:#ff82970d;color:#ffabb8}
+.result{background:linear-gradient(145deg,#0d1424,#111a2b)}
+.thumb{background:linear-gradient(145deg,#a995ff35,#35cddd20);border:1px solid #b3a4ff35;color:#d8d0ff}
+.tabs{border-bottom-color:#a8baff22}.rtab{color:#94a2bf}.rtab.active{color:#cfc4ff;border-bottom-color:#a995ff}
+.tabbody{color:#aab7d0;line-height:1.8}
+.orbit{height:145px}.orbital{border-width:1px}.core{border:1px solid #ffffff68}
+.side h3{font-size:16px}.side>p{color:#9aa8c1}
+.step{border-top-color:#a8baff1c}.step b{color:#e6ecfa}.step p{color:#91a0bc}
+.num{border:1px solid #a995ff55;color:#d2c8ff;background:linear-gradient(145deg,#a995ff25,#36cddd12)}
+.privacy{border:1px solid #9eadd12b;background:linear-gradient(130deg,#ffffff0c,#ffffff03);color:#9ba9c4}.privacy b{color:#d9e4fa}
+.block{margin-top:52px}.blockhead h2{color:#f1f4ff}.blockhead p{color:#9aa8c1}
+.feature,.mini,.faq{border-radius:18px}
+.featureicon{border:1px solid #a995ff45;background:linear-gradient(145deg,#a995ff28,#38cddd17);color:#d5caff}
+.feature b,.mini b,.faq b{color:#edf1ff}
+.feature p,.mini p,.faq p{color:#9ba9c4;line-height:1.8}
+.thought{border:1px solid #a995ff55}
+.thought blockquote{color:#f0efff;line-height:1.5}
+.thought .refresh{border:1px solid #a995ff55;background:linear-gradient(130deg,#a995ff20,#35cddd10);color:#e1dcff}
+.legal button{color:#b9c7e0;transition:.2s}.legal button:hover{border-color:#a995ff88;color:#fff}
+.legaltext{border-color:#9eadd12b;background:#ffffff08;color:#b5c1d9}
+.adslot{border:1px dashed #8293b733;background:#ffffff03;color:#7383a2;border-radius:15px}
+.footer{border-top:1px solid #a8baff22;color:#8795b1}.footer strong{color:#dbe4f8}
+@media(max-width:850px){.studio{grid-template-columns:minmax(0,1.4fr) minmax(245px,.8fr)}}
+@media(max-width:680px){
+ .hero{padding-top:46px}.workspace{padding:17px}.side{padding:18px}
+ .platforms{gap:8px}.platform{min-height:76px;border-radius:14px}
+ .studio{gap:12px}.block{margin-top:38px}
+ .inputbox{min-height:60px}.primary{padding:12px 13px}
+ .glass{backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
+}
+@media(prefers-reduced-motion:reduce){.platform,.chip,.primary,.legal button{transition:none!important}}
+
 </style>
 </head>
 <body>
