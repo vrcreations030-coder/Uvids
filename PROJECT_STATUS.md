@@ -1,3 +1,7 @@
+## Live deployment note — 2026-12-12
+
+The project owner confirms that Uvids is already deployed on Cloudflare. Treat the existing Cloudflare deployment as the live baseline; do not describe the project as awaiting its first deployment. The premium studio/provider-foundation changes on this upgrade branch are separate from that already-deployed version and must be published through the existing guarded Pages/Worker release process before being considered live. No live media-download test is recorded by this note.
+
 # Uvids PRO — Project Status
 
 Last updated: 2026-12-10 (guarded staged Worker + static Pages deployment prepared)
