@@ -2,7 +2,7 @@
 <html lang="en" data-api-base="">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7f7f4"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="Uvids PRO — public media workspace and creator studio.">
+<meta name="theme-color" content="#080d13"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="Uvids PRO — public media workspace and creator studio.">
 <title>Uvids PRO — Media, Made Simple</title>
 <style>
 :root{--bg:#f7f7f4;--paper:#fff;--ink:#171717;--muted:#77766f;--line:#e9e7e1;--orange:#f36b32;--orange2:#fff0e9;--green:#187b55;--shadow:0 18px 55px #2520160c}
@@ -28,26 +28,42 @@ main{padding:46px 0 70px}.eyebrow{color:var(--orange);font-size:11px;letter-spac
 @media(max-width:600px){.inspiration{padding:22px 17px;border-radius:17px}.inspire-sun{width:72px;height:72px}.inspire-top{font-size:9px;letter-spacing:1.3px}.inspire-actions{gap:8px}.inspire-action{padding:9px 13px}}
 
 @media(max-width:760px){.shell{padding:0 16px}.top{height:66px}.nav{display:none}.hero{display:block}.hero-note{text-align:left;margin-top:16px}.workspace{grid-template-columns:1fr}.side{order:2}.lower{grid-template-columns:1fr}.mainpanel{padding:18px}.urlbox{flex-wrap:wrap}.urlbox input{flex-basis:100%}.urlbox .primary{width:100%}.footer{display:block}.footer span{display:block;margin:5px 0}}
+
+/* UVIDS PRO — cinematic creator studio redesign */
+:root{color-scheme:dark;--bg:#080d13;--paper:#101923;--ink:#edf2f7;--muted:#9aa8b7;--line:#263442;--orange:#ff7847;--orange2:#2a1b17;--green:#58d6a0;--shadow:0 22px 70px #0008}
+html{background:var(--bg)}body{background:radial-gradient(ellipse at 50% -20%,#172637 0%,#080d13 54%);color:var(--ink)}
+.shell{max-width:1280px}.top{border-color:#263442}.brand{color:#f5f7fa}.mark{background:linear-gradient(145deg,#ff9368,#e6532d);box-shadow:0 8px 28px #ff784733}.brand small{color:#8797a8}
+.nav button{color:#9aa8b7}.nav button.active,.nav button:hover{background:#1a2734;color:#fff}.admin-nav{border-color:#68402f;color:#ff9a73;background:#211812}.status{color:#b6c5d3}.dot{background:#e7a64f}.dot.online{background:#58d6a0}.avatar{background:#172330;border-color:#334454;color:#fff}
+main{padding-top:58px}.eyebrow{color:#ff946c;letter-spacing:2.6px}.hero h1{color:#f5f7fa;letter-spacing:-2.8px}.hero p{color:#a8b5c2}.hero-note{color:#8797a8}.hero-note b{color:#e7edf3!important}
+.panel{background:linear-gradient(145deg,#121e2a,#0e1721);border:1px solid #2a3a49;box-shadow:0 22px 70px #0005}.mainpanel{padding:30px}.tabs{background:#0a121b;border:1px solid #273747}.tab{color:#92a2b2}.tab.active{background:#253545;color:#fff;box-shadow:inset 0 0 0 1px #40576b}
+.fieldlabel{color:#e3eaf1}.fieldlabel span{color:#8495a5}.urlbox{background:#0a121b;border-color:#334555}.urlbox:focus-within{border-color:#ff7847;box-shadow:0 0 0 4px #ff78471a}.urlbox input{color:#f2f6fa}.urlbox input::placeholder{color:#687b8e}.primary{background:linear-gradient(135deg,#ff8959,#e95c32);box-shadow:0 8px 25px #f36b3233}.primary:hover{background:#ff956c}.hint{color:#8fa0b0}.hint b{color:#d5e0e9}
+.chip{background:#121f2b;border-color:#304252;color:#b6c3ce}.chip.selected{background:#2a1b17;border-color:#a95d40;color:#ffad8b}.result{background:#0b151f;border-color:#314455;color:#d7e1ea}.result strong{color:#fff}
+.side{padding:25px}.side h3{font-size:22px;letter-spacing:-.5px;color:#f3f6f9;margin:16px 0 6px}.sub{color:#94a4b3}.workflow-head{display:flex;align-items:center;justify-content:space-between}.workflow-kicker{font-size:10px;letter-spacing:2px;color:#8fa4b6;font-weight:850}.live-mark{display:flex;align-items:center;gap:7px;color:#70dcb0;font-size:9px;letter-spacing:1.2px;font-weight:850}.live-mark i{width:6px;height:6px;border-radius:50%;background:#58d6a0;box-shadow:0 0 12px #58d6a0}
+.flow-step{display:flex;align-items:flex-start;gap:13px;padding:17px 0;border-top:1px solid #263746}.step-no{flex:0 0 34px;height:34px;border:1px solid #3a4d5f;border-radius:10px;display:grid;place-items:center;color:#ff9a73;font:700 11px ui-monospace,monospace;background:#1a222b}.flow-step b{display:block;font-size:13px;color:#eaf0f5}.flow-step small{display:block;font-size:11px;color:#8799a9;margin-top:3px;line-height:1.5}.workflow-note{display:flex;gap:11px;align-items:center;padding:13px;border:1px solid #314252;background:#111e29;border-radius:12px;margin-top:14px}.workflow-note>span{color:#ffad83;font-size:20px}.workflow-note p{font-size:11px;line-height:1.6;color:#94a5b4;margin:0}.workflow-note b{color:#e7edf2}.platform-foot{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #2b3a48;margin-top:18px;padding-top:14px;color:#718598;font-size:9px;letter-spacing:1.2px;font-weight:800}
+.lower{gap:14px}.mini{background:linear-gradient(145deg,#121e29,#0e1721);border-color:#2b3b49}.mini .icon{background:#2b1c17;color:#ff936b}.mini strong{color:#eaf0f5}.mini p{color:#91a1b0}
+.creatorbox{border-color:#2c3d4c;background:#0c151e}.creatorbox textarea{background:#0a121b;border-color:#344655;color:#eef3f7}.creatorbox textarea::placeholder{color:#718395}.muted{color:#9aabba}
+.footer{border-color:#273745;color:#8091a1}.inspiration{border-color:#695638;background:radial-gradient(ellipse at 50% 0%,#5b4524 0%,#211b14 34%,#0d1012 78%)}
+@media(max-width:760px){main{padding-top:38px}.mainpanel{padding:19px}.side{padding:21px}.hero h1{letter-spacing:-1.8px}.topright{gap:7px}.status{font-size:9px}}
+
 </style>
 </head>
 <body>
 <div class="shell">
-<header class="top"><div class="brand"><div class="mark">U</div><div>uvids<small>PRO STUDIO</small></div></div><nav class="nav"><button class="active" data-view="download">Workspace</button><button data-view="creator">Creator AI</button><button data-view="agents">Agent room</button><a href="/admin.html" class="admin-nav">Admin</a></nav><div class="topright"><div class="status" id="apiStatus"><i class="dot" id="apiDot"></i><span id="apiStatusText">Preview · API not configured</span></div><div class="avatar">U</div></div></header>
+<header class="top"><div class="brand"><div class="mark">U</div><div>uvids<small>PRO STUDIO</small></div></div><nav class="nav"><button class="active" data-view="download">Workspace</button><button data-view="creator">Creator AI</button><a href="/admin.html" class="admin-nav">Admin</a></nav><div class="topright"><div class="status" id="apiStatus"><i class="dot" id="apiDot"></i><span id="apiStatusText">Preview · API not configured</span></div><div class="avatar">U</div></div></header>
 <main>
 <section class="hero"><div><div class="eyebrow">Your media workspace</div><h1>Everything starts<br>with a <span style="color:var(--orange)">link.</span></h1><p>Bring public media into one thoughtful workspace. Prepare your content, create faster, and keep every step clear.</p></div><div class="hero-note">BUILT FOR CREATORS<br><b style="color:#444">A BASARI INFOTECH product</b></div></section>
 <section class="view active" id="download"><div class="workspace"><div class="panel mainpanel"><div class="tabs"><button class="tab active" data-tab="video">Video</button><button class="tab" data-tab="audio">Audio</button><button class="tab" data-tab="info">Link info</button></div><div class="fieldlabel">PASTE A PUBLIC MEDIA URL <span>HTTPS links only</span></div><div class="urlbox"><input id="mediaUrl" type="url" placeholder="https://www.example.com/watch?v=..." autocomplete="url"><button class="primary" id="inspectBtn">Inspect link ↗</button></div><div class="hint">ⓘ <span><b>Public content only.</b> No private links, login bypass, DRM circumvention, or restricted media.</span></div><div class="fieldlabel">OUTPUT PREFERENCE <span id="formatHint">Choose your starting format</span></div><div class="options" id="formats"><button class="chip selected" data-format="Original quality">Original quality</button><button class="chip" data-format="1080p">1080p</button><button class="chip" data-format="720p">720p</button><button class="chip" data-format="Audio · MP3">Audio · MP3</button></div><div class="result" id="result"><strong id="resultTitle">Link check</strong><span id="resultText"></span></div></div>
-<aside class="panel side"><h3>Agent room</h3><p class="sub">Ten specialist roles · orchestration planned</p>
-<div class="agent"><div class="agenticon">◈</div><div><div class="agentname">Master Commander</div><div class="agentdesc">Plans and coordinates work</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">⬡</div><div><div class="agentname">Security Guardian</div><div class="agentdesc">Policy and security veto</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">⌁</div><div><div class="agentname">Platform Intelligence</div><div class="agentdesc">Detects platform capabilities</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">⇄</div><div><div class="agentname">API Router</div><div class="agentdesc">Selects eligible providers</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">▣</div><div><div class="agentname">Media Extraction</div><div class="agentdesc">Public media resolution</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">◫</div><div><div class="agentname">Media Processing</div><div class="agentdesc">Conversion and verification</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">≋</div><div><div class="agentname">Transcript AI</div><div class="agentdesc">Captions and translation</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">✳</div><div><div class="agentname">Creator AI</div><div class="agentdesc">Titles, summaries, hashtags</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">▧</div><div><div class="agentname">Visual Intelligence</div><div class="agentdesc">Thumbnail concepts</div></div><span class="pending">PLANNED</span></div>
-<div class="agent"><div class="agenticon">◷</div><div><div class="agentname">Secretary Agent</div><div class="agentdesc">Reports and oversight</div></div><span class="pending">PLANNED</span></div>
-<div class="sidefoot">Agent labels show roadmap state, not live connected services.</div></aside></div>
+<aside class="panel side">
+  <div class="workflow-head"><span class="workflow-kicker">THE CREATOR FLOW</span><span class="live-mark"><i></i> READY</span></div>
+  <h3>Your workflow, simplified.</h3>
+  <p class="sub">A clear path from public media link to a creator-ready result.</p>
+  <div class="flow-step"><span class="step-no">01</span><div><b>Paste your link</b><small>Start with a public HTTPS URL.</small></div></div>
+  <div class="flow-step"><span class="step-no">02</span><div><b>Inspect the source</b><small>Identify the platform and available formats.</small></div></div>
+  <div class="flow-step"><span class="step-no">03</span><div><b>Choose your output</b><small>Select a format when the provider supports it.</small></div></div>
+  <div class="flow-step"><span class="step-no">04</span><div><b>Verify and save</b><small>Only a completed, verified output is shown as ready.</small></div></div>
+  <div class="workflow-note"><span>✦</span><p><b>Built around clarity.</b><br>No fake progress, no misleading download status.</p></div>
+  <div class="platform-foot"><span>PLATFORM-AWARE</span><span>PUBLIC MEDIA ONLY</span></div>
+</aside></div>
 <div class="lower"><div class="panel mini"><div class="icon">⌁</div><strong>Platform-aware</strong><p>Identify a link before choosing a compatible workflow.</p></div><div class="panel mini"><div class="icon">✳</div><strong>Creator toolkit</strong><p>Turn source material into a ready-to-edit content pack.</p></div><div class="panel mini"><div class="icon">⬡</div><strong>Safety by design</strong><p>Public-only access rules and verified outputs, not fake success.</p></div></div>
 <section class="inspiration" id="dailyInspiration" aria-labelledby="inspireTitle">
   <div class="inspire-top"><span>UVIDS · DAILY EDITION</span><span>✦ A LITTLE HOPE, EVERY DAY</span></div>
@@ -66,7 +82,6 @@ main{padding:46px 0 70px}.eyebrow{color:var(--orange);font-size:11px;letter-spac
 </section>
 </section>
 <section class="view" id="creator"><div class="panel mainpanel"><div class="eyebrow">Creator workspace</div><h2 style="margin:8px 0">Make more from your media.</h2><p class="muted">Draft your source notes here. AI generation will be enabled when a backend provider is connected.</p><div class="creatorbox"><div class="fieldlabel">SOURCE NOTES OR TRANSCRIPT</div><textarea id="creatorInput" placeholder="Paste notes or a transcript you have permission to use..."></textarea><p class="muted" style="font-size:11px">Creator AI is not connected in this initial frontend build. Your text stays in this page and is not sent to a service.</p></div></div></section>
-<section class="view" id="agents"><div class="panel mainpanel"><div class="eyebrow">Operations</div><h2 style="margin:8px 0">Agent control room</h2><p class="muted">The ten agent roles are defined in the project plan. Live orchestration, permissions, event logs, and scheduled reports still need backend implementation.</p><div class="lower" style="grid-template-columns:repeat(2,1fr)"><div class="panel mini"><strong>Security Guardian</strong><p>Independent veto authority. Must block unsafe or disallowed tasks.</p></div><div class="panel mini"><strong>Master Commander</strong><p>Creates task plans, assigns work, and tracks completion.</p></div><div class="panel mini"><strong>Provider Router</strong><p>Health-aware provider selection and eligible failover.</p></div><div class="panel mini"><strong>Secretary Agent</strong><p>Hourly operational summaries after scheduler and telemetry are live.</p></div></div></div></section>
 </main>
 <footer class="footer"><span>© 2026 UVIDS PRO · BASARI INFOTECH</span><span>Public media only · Respect creators and platform rules</span></footer>
 </div>
