@@ -839,10 +839,15 @@ export default {
       const platform = platformFor(target.hostname);
       return json({
         urlSyntaxAccepted: true,
+        recognized: Boolean(platform),
         platform: platform ? platform.name : "unrecognized",
+        platformId: platform ? platform.id : null,
         adapterStatus: platform ? platform.status : "unsupported",
+        downloadAvailable: false,
         extractionStarted: false,
-        message: "URL syntax and host policy checked. No media was fetched; a verified provider adapter is not connected."
+        message: platform
+          ? "URL syntax and host policy checked. This platform is recognized, but no verified provider is connected; no media was fetched and no download is available yet."
+          : "URL syntax and host policy checked. This domain is not in the platform catalog; no media was fetched."
       }, 200, headers);
     }
 
