@@ -85,7 +85,11 @@ test("safe public URL inspection needs no admin token and honors exact-origin CO
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.platform, "YouTube");
+  assert.equal(body.platformId, "youtube");
+  assert.equal(body.recognized, true);
+  assert.equal(body.downloadAvailable, false);
   assert.equal(body.extractionStarted, false);
+  assert.match(body.message, /no media was fetched/i);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://studio.example");
 });
 
