@@ -1,10 +1,12 @@
-# Uvids PRO deployment checklist
+# Uvids PRO deployment and upgrade checklist
 
-This guide separates the static studio, internal Worker API, Cloudflare data services, and isolated media engine. Committed source is not a deployed service. Do not announce production readiness until the end-to-end gates below pass.
+**Existing deployment baseline:** The project owner confirms that Uvids is already deployed on Cloudflare. Use the existing Pages project and Worker as the production baseline; do not create a duplicate project or treat this guide as a first-time deployment. The manual GitHub Actions workflows below are guarded upgrade/release paths for publishing newer repository code to those existing resources. Confirm the exact existing project names, Worker origin, bindings, and secrets before running either workflow. A successful code build is not proof that the live download engine works.
+
+This guide separates the static studio, internal Worker API, Cloudflare data services, and isolated media engine. Only configuration and live behavior verified against the Cloudflare account should be marked production-ready.
 
 ## 1. Static studio
 
-Publish the repository root as a static site with no framework build command. Confirm these paths resolve over HTTPS:
+For the existing Cloudflare Pages deployment, preserve the current project and custom domain configuration. When releasing this repository upgrade, publish the validated static artifact to that same Pages project. Confirm these paths resolve over HTTPS:
 
 Cloudflare Pages reads the root `_headers` file. It applies baseline browser security headers and a restrictive Content Security Policy; `/admin.html` is marked `no-store` and `noindex`. The current pages use inline scripts/styles, so the policy allows inline script/style execution. A later hardening pass should move these blocks into same-origin files or use hashes/nonces before removing `unsafe-inline`. If deploying to another static host, configure equivalent response headers there.
 
@@ -20,7 +22,7 @@ The admin page is a static UI shell, not an access-control boundary. Protect `/a
 
 A separate manual-only workflow is available at **Actions → Deploy Uvids Static Studio → Run workflow**. It publishes only the static runtime files (`index.html`, `admin.html`, `favicon.svg`, `manifest.webmanifest`, `sw.js`, and `_headers`) into a clean `dist/` directory; it deliberately excludes Worker source, engine code, docs, and repository configuration.
 
-Before running it, configure the GitHub `production` environment with:
+Before running this upgrade workflow, verify the GitHub `production` environment points to the already-existing Cloudflare account/project and contains:
 - Secret `CLOUDFLARE_API_TOKEN` (Cloudflare Pages:Edit permission for the target account).
 - Secret `CLOUDFLARE_ACCOUNT_ID`.
 - Variable `CLOUDFLARE_PAGES_PROJECT_NAME` (the exact existing Pages project name).
@@ -32,10 +34,10 @@ The workflow is manual-only and requires typing exactly `DEPLOY`. It validates `
 
 In the intended Cloudflare account, create:
 
-1. D1 database named `uvids-pro`.
-2. Private R2 bucket named `uvids-private-media`.
-3. Queue named `uvids-media-jobs`.
-4. Dead-letter Queue named `uvids-media-dlq`.
+1. Confirm the existing D1 database and its real ID; do not create a duplicate if it is already attached to the live Worker.
+2. Confirm the existing private R2 bucket; do not create a duplicate if it is already attached.
+3. Confirm the existing Queue named `uvids-media-jobs`.
+4. Confirm the existing dead-letter Queue named `uvids-media-dlq`.
 
 Record the real D1 database ID. A complete binding template is provided at `worker/wrangler.example.toml`. Copy its contents into `worker/wrangler.toml` after replacing `REPLACE_WITH_REAL_D1_DATABASE_ID` and `YOUR-STATIC-SITE.pages.dev`. For a staged API-only deployment, remove or comment out `MEDIA_ENGINE_URL`; the Worker will report media execution as disabled. Add the real protected engine origin later, after the isolated engine is hosted and secured. The template includes D1, private R2, Queue producer/consumer, dead-letter queue, cron triggers, and non-secret variables. Never copy the placeholder database ID into a deployment.
 
