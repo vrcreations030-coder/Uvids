@@ -505,7 +505,7 @@ export default {
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
     const downloadPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/download$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     const isProtectedJobDownload = Boolean(downloadPath) && request.method === "GET";
@@ -839,10 +839,15 @@ export default {
       const platform = platformFor(target.hostname);
       return json({
         urlSyntaxAccepted: true,
+        recognized: Boolean(platform),
         platform: platform ? platform.name : "unrecognized",
+        platformId: platform ? platform.id : null,
         adapterStatus: platform ? platform.status : "unsupported",
+        downloadAvailable: false,
         extractionStarted: false,
-        message: "URL syntax and host policy checked. No media was fetched; a verified provider adapter is not connected."
+        message: platform
+          ? "URL syntax and host policy checked. This platform is recognized, but no verified provider is connected; no media was fetched and no download is available yet."
+          : "URL syntax and host policy checked. This domain is not in the platform catalog; no media was fetched."
       }, 200, headers);
     }
 

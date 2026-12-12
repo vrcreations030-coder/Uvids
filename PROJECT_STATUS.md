@@ -1,6 +1,10 @@
+## Live deployment note — 2026-12-12
+
+The project owner confirms that Uvids is already deployed on Cloudflare. Treat the existing Cloudflare deployment as the live baseline; do not describe the project as awaiting its first deployment. The premium studio/provider-foundation changes on this upgrade branch are separate from that already-deployed version and must be published through the existing guarded Pages/Worker release process before being considered live. No live media-download test is recorded by this note.
+
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-10 (guarded staged Worker + static Pages deployment prepared)
+Last updated: 2026-12-12 (upgrade branch; existing Cloudflare deployment confirmed by owner)
 
 ## Verified milestone
 
@@ -58,9 +62,9 @@ These are product role assignments, not proof that independent AI agents or huma
 - [x] Added a safe static-artifact builder and CI tests; no backend or engine source is uploaded to Pages.
 - [x] Worker deployment preflight supports a staged API-only release with no engine URL; media execution remains disabled until the protected engine is connected.
 
-## Not deployed / not yet production-ready
+## Remaining production verification and integration
 
-- [ ] Cloudflare D1, R2, Queues, Worker variables/secrets, and Cron resources have not been created or connected.
+- [ ] The owner confirms an existing Cloudflare deployment. The exact live bindings, D1/R2/Queue/Cron resources, Worker variables/secrets, and whether this upgrade branch is published there still require verification against the existing Cloudflare account; do not create duplicate resources.
 - [ ] The isolated media engine has not been hosted or connected to the Worker.
 - [ ] Host/network egress firewall is not deployed. This is mandatory before production engine use because extractors may follow redirects/CDN hosts.
 - [ ] No platform capability has been reviewed and registered; therefore provider routing should return no eligible provider by default.

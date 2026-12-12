@@ -76,6 +76,23 @@ test("direct metadata inspection rejects unsafe engine base URLs", async () => {
   }
 });
 
+test("safe public URL inspection needs no admin token and honors exact-origin CORS", async () => {
+  const response = await worker.fetch(new Request("https://api.example/api/v1/media/inspect", {
+    method: "POST",
+    headers: { Origin: "https://studio.example", "Content-Type": "application/json" },
+    body: JSON.stringify({ url: "https://youtube.com/watch?v=public" })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.platform, "YouTube");
+  assert.equal(body.platformId, "youtube");
+  assert.equal(body.recognized, true);
+  assert.equal(body.downloadAvailable, false);
+  assert.equal(body.extractionStarted, false);
+  assert.match(body.message, /no media was fetched/i);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://studio.example");
+});
+
 test("URL inspection is syntax-only and never starts extraction", async () => {
   const response = await worker.fetch(new Request("https://api.example/api/v1/media/inspect", {
     method: "POST",

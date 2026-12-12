@@ -2,7 +2,7 @@
 
 ## What is implemented in source
 
-- Public `GET /api/v1/health` — reports configuration flags and the count of eligible, healthy provider records.
+- Public `GET /api/v1/health` — reports configuration flags and the count of eligible, healthy provider records.\n- Public `POST /api/v1/media/inspect` — safe URL syntax and catalog check only; does not fetch media or create a job.
 - Internal bearer-token API for catalog, job management, provider routing, capability attestation, and operations.
 - D1 schema migrations for jobs, agent tasks/activity, provider/platform capabilities, audit events, reports, dispatch outbox, and private output metadata.
 - Queue consumer for the current `inspect` and `download` job pipeline.
