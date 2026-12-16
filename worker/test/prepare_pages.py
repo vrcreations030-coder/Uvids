@@ -35,7 +35,8 @@ def build(destination: pathlib.Path, api_origin: str) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         shutil.copy2(ROOT / name, destination / name)
-    shutil.copytree(ROOT / "assets", destination / "assets", dirs_exist_ok=True)\n    index = destination / "index.html"
+    shutil.copytree(ROOT / "assets", destination / "assets", dirs_exist_ok=True)
+    index = destination / "index.html"
     source = index.read_text(encoding="utf-8")
     marker = 'data-api-base=""'
     if source.count(marker) != 1:
@@ -49,7 +50,8 @@ def self_test() -> None:
         out = pathlib.Path(temp) / "dist"
         build(out, "https://uvids-api.example.workers.dev")
         assert 'data-api-base="https://uvids-api.example.workers.dev"' in (out / "index.html").read_text()
-        assert set(p.name for p in out.iterdir()) == set(FILES) | {"assets"}\n        assert (out / "assets" / "uvids-mark.svg").is_file()
+        assert set(p.name for p in out.iterdir()) == set(FILES) | {"assets"}
+        assert (out / "assets" / "uvids-mark.svg").is_file()
     for invalid in ("http://worker.example", "https://worker.example/path", "https://user:pass@worker.example", "https://worker.example:8443"):
         try:
             with tempfile.TemporaryDirectory() as temp:
