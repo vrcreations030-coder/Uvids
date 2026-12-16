@@ -9,7 +9,7 @@ import sys
 from urllib.parse import urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FILES = ("index.html", "admin.html", "favicon.svg", "manifest.webmanifest", "sw.js", "_headers")
+FILES = ("index.html", "admin.html", "favicon.svg", "manifest.webmanifest", "sw.js", "_headers", "site.css", "about.html", "platforms.html", "help.html", "contact.html", "privacy.html", "terms.html", "acceptable-use.html", "status.html")
 
 
 def build(destination: pathlib.Path, api_origin: str) -> None:
@@ -35,6 +35,7 @@ def build(destination: pathlib.Path, api_origin: str) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         shutil.copy2(ROOT / name, destination / name)
+    shutil.copytree(ROOT / "assets", destination / "assets", dirs_exist_ok=True)
     index = destination / "index.html"
     source = index.read_text(encoding="utf-8")
     marker = 'data-api-base=""'
@@ -49,7 +50,8 @@ def self_test() -> None:
         out = pathlib.Path(temp) / "dist"
         build(out, "https://uvids-api.example.workers.dev")
         assert 'data-api-base="https://uvids-api.example.workers.dev"' in (out / "index.html").read_text()
-        assert set(p.name for p in out.iterdir()) == set(FILES)
+        assert set(p.name for p in out.iterdir()) == set(FILES) | {"assets"}
+        assert (out / "assets" / "uvids-mark.svg").is_file()
     for invalid in ("http://worker.example", "https://worker.example/path", "https://user:pass@worker.example", "https://worker.example:8443"):
         try:
             with tempfile.TemporaryDirectory() as temp:
