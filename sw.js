@@ -1,5 +1,5 @@
-const CACHE = "uvids-shell-v1";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE = "uvids-shell-v2";
+const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/site.css", "/assets/uvids-mark.svg", "/about.html", "/platforms.html", "/help.html", "/contact.html", "/privacy.html", "/terms.html", "/acceptable-use.html", "/status.html"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
