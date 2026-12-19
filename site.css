@@ -178,3 +178,12 @@ body{background:#0b0c10;color:#f0f1f4}
 
 /* Original Uvids gold + navy emblem */
 .brand img,.footer-brand img{object-fit:contain;filter:drop-shadow(0 3px 8px #c9a45c33)}
+
+/* Final brand lockup: show the supplied full Uvids artwork at a readable scale */
+.brand{gap:0;min-width:0}
+.brand img{width:78px;height:78px;flex:0 0 78px;object-fit:contain;filter:drop-shadow(0 3px 8px #c9a45c33)}
+.brand-word{display:none}
+.footer-brand{gap:0}
+.footer-brand img{width:112px;height:112px;flex:0 0 112px;object-fit:contain;filter:drop-shadow(0 3px 8px #c9a45c33)}
+.footer-brand>span{display:none}
+@media(max-width:680px){.site-header{height:78px}.brand img{width:70px;height:70px;flex-basis:70px}}
