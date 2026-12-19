@@ -175,3 +175,6 @@ body{background:#0b0c10;color:#f0f1f4}
  .creator-tools article+article{border-color:#30313a}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Original Uvids gold + navy emblem */
+.brand img,.footer-brand img{object-fit:contain;filter:drop-shadow(0 3px 8px #c9a45c33)}
