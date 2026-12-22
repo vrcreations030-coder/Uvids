@@ -232,7 +232,7 @@ export async function runCreatorPack(env, { url, platformId, metadata, transcrip
     return {
       available: true,
       provider: "metadata-fallback",
-      summary: `Metadata summary for "${metadata.title || url}". Connect an AI provider (AI_API_BASE + AI_API_KEY) for full semantic summarization.`,
+      summary: `Metadata-derived summary for "${metadata.title || url}" (no AI model was called). Connect AI_API_BASE and AI_API_KEY for AI summarization.`,
       bullets,
       hashtags: buildMetadataHashtags(metadata, platformId)
     };

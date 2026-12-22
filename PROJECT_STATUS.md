@@ -28,27 +28,29 @@ Last updated: 2026-12-22 (release/uvids-pro-p0 — P0 + P1 studio release ready 
 
 ## Blocked (Infrastructure / External)
 
-- **Cloudflare Resources**: D1 database (`YOUR_REAL_D1_DATABASE_ID` in `worker/wrangler.toml`), R2 bucket (`uvids-private-media`), Queues (`uvids-media-jobs`, `uvids-media-dlq`), and Worker secrets (`ADMIN_API_TOKEN`, `APP_ORIGIN`) are not yet provisioned in Cloudflare.
+- **GitHub Push 403**: `git push -u origin release/uvids-pro-p0` returns HTTP 403 (`Permission to vrcreations030-coder/Uvids.git denied`) because the VM's scoped GitHub token lacks write scope on this unattached repository. Verified `uvids-pro-p0.patch` and `uvids-pro-p0.bundle` artifacts have been generated for immediate owner push.
+- **Cloudflare Resources**: D1 database (`YOUR_REAL_D1_DATABASE_ID` in `worker/wrangler.toml`), R2 bucket (`uvids-private-media`), Queues (`uvids-media-jobs`, `uvids-media-dlq`), and Worker secrets (`ADMIN_API_TOKEN`, `APP_ORIGIN`) are not yet provisioned in Cloudflare. See `docs/INFRASTRUCTURE_CHECKLIST.md`.
 - **Isolated Media Engine Host**: `MEDIA_ENGINE_URL` and `MEDIA_ENGINE_TOKEN` are not yet hosted/connected with an outbound egress firewall. Until hosted, real video/audio file downloads from YouTube/Instagram/Facebook/X/RedNote remain disabled and fail closed.
-- **AI Provider Keys**: `AI_API_BASE` and `AI_API_KEY` (for Whisper transcription & LLM summarization) are not configured; transcription reports an honest unavailable message and creator pack falls back to metadata-derived summary/hashtags.
+- **AI Provider Keys**: `AI_API_BASE` and `AI_API_KEY` (for Whisper transcription & LLM summarization) are not configured; transcription reports an honest unavailable message and creator pack explicitly labels its output as metadata-derived (not AI).
 
 ## Pending
 
-- [ ] Run GitHub Actions `Deploy Uvids Worker` and `Deploy Uvids Static Studio` after owner provisions Cloudflare resources and approves PR merge.
+- [ ] Push `release/uvids-pro-p0` (or apply `uvids-pro-p0.patch` / `uvids-pro-p0.bundle`) and merge PR into `main` with owner approval.
+- [ ] Run GitHub Actions `Deploy Uvids Worker` and `Deploy Uvids Static Studio` after owner provisions Cloudflare resources.
 - [ ] Protect `/admin.html` with Cloudflare Access in production.
 
 ## Last checkpoint
 
 - **Date**: 2026-12-22
 - **Branch**: `release/uvids-pro-p0`
-- **Next task**: Merge PR after owner approval and provision Cloudflare D1/R2/Queue + Engine host.
+- **Next task**: Owner push/PR merge and Cloudflare D1/R2/Queue provisioning (`docs/INFRASTRUCTURE_CHECKLIST.md`).
 
 ## Test results
 
-- **Worker unit tests (`node --test worker/test/*.test.js`)**: 64/64 passed.
+- **Worker unit tests (`node --test worker/test/*.test.js`)**: 65/65 passed (includes all 22 platform URL detection cases).
 - **Worker syntax (`node --check`)**: Passed (`src/index.js`, `src/ai-toolkit.js`).
 - **D1 Migrations (`worker/test/check_migrations.py`)**: Passed (19 required tables, 22 seeded platforms).
 - **Wrangler & Deployment Preflight (`check_wrangler_config.py`, `deployment_preflight.py --self-test`, `check_deploy_workflow.py`, `check_pages_deploy_workflow.py`)**: All passed.
 - **Frontend & Static Security (`check_frontend.py`, `prepare_pages.py --self-test`)**: Passed.
 - **Isolated Engine (`python3 -m unittest discover -s engine -p 'test_*.py' -v`)**: 20/20 passed.
-- **Local API + Browser QA**: Verified `POST /api/v1/public/inspect` (200 OK, real YouTube oEmbed metadata), `POST /api/v1/public/jobs` (201 Created, `creator_pack`), `GET /api/v1/public/jobs/:id` (200 OK, `succeeded` with summary & hashtags), and desktop (`1280x712`) + mobile (`390x844`) responsive rendering.
+- **Local API + Browser QA**: Verified `POST /api/v1/public/inspect` (200 OK, real YouTube oEmbed metadata), `POST /api/v1/public/jobs` (201 Created, `creator_pack`), `GET /api/v1/public/jobs/:id` (200 OK, `succeeded`), and desktop (`1280x712`) + mobile (`390x844`) responsive rendering.

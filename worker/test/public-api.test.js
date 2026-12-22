@@ -219,3 +219,53 @@ test("public jobs and admin ops monitoring work with D1", async () => {
   const errData = await errOps.json();
   assert.equal(errData.failedJobs.length, 1);
 });
+
+test("all 22 catalogued platforms are detected by /api/v1/public/inspect", async () => {
+  const cases = [
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "YouTube"],
+    ["https://youtu.be/dQw4w9WgXcQ", "YouTube"],
+    ["https://www.instagram.com/reel/abc123/", "Instagram"],
+    ["https://www.tiktok.com/@user/video/123", "TikTok"],
+    ["https://www.facebook.com/watch/?v=123", "Facebook"],
+    ["https://fb.watch/abc123/", "Facebook"],
+    ["https://vimeo.com/123456", "Vimeo"],
+    ["https://x.com/user/status/123", "X"],
+    ["https://twitter.com/user/status/123", "X"],
+    ["https://www.reddit.com/r/videos/comments/abc/title/", "Reddit"],
+    ["https://www.twitch.tv/videos/123", "Twitch"],
+    ["https://www.dailymotion.com/video/x8abc", "Dailymotion"],
+    ["https://soundcloud.com/artist/track", "SoundCloud"],
+    ["https://www.pinterest.com/pin/123456/", "Pinterest"],
+    ["https://pin.it/abc123", "Pinterest"],
+    ["https://www.linkedin.com/posts/user_activity-123", "LinkedIn"],
+    ["https://www.snapchat.com/spotlight/123", "Snapchat"],
+    ["https://rumble.com/v123-demo.html", "Rumble"],
+    ["https://kick.com/channel/videos/123", "Kick"],
+    ["https://artist.bandcamp.com/track/song", "Bandcamp"],
+    ["https://www.mixcloud.com/user/show/", "Mixcloud"],
+    ["https://www.threads.net/@user/post/123", "Threads"],
+    ["https://www.tumblr.com/blog/123", "Tumblr"],
+    ["https://www.bilibili.com/video/BV1xx411c7mD", "Bilibili"],
+    ["https://b23.tv/abc123", "Bilibili"],
+    ["https://odysee.com/@user:1/video:2", "Odysee"],
+    ["https://www.xiaohongshu.com/explore/123", "RedNote"],
+    ["https://xhslink.com/abc123", "RedNote"]
+  ];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ title: "Sample", author_name: "Author" }), { status: 200 });
+  try {
+    for (let i = 0; i < cases.length; i++) {
+      const [url, expectedPlatform] = cases[i];
+      const res = await worker.fetch(new Request("https://api.example/api/v1/public/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": `198.51.100.${i + 1}` },
+        body: JSON.stringify({ url })
+      }), { APP_ORIGIN: "https://uvids.pages.dev" });
+      assert.equal(res.status, 200, url);
+      const data = await res.json();
+      assert.equal(data.platform, expectedPlatform, `Expected ${expectedPlatform} for ${url}, got ${data.platform}`);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

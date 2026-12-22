@@ -200,7 +200,7 @@ $("#startSummaryBtn").addEventListener("click",async()=>{
     const handle=d=>{
       const pack=d.result&&d.result.creatorPack;
       if(pack&&pack.available){
-        $("#summaryNote").textContent="Generated via "+pack.provider+".";
+        $("#summaryNote").textContent=pack.provider==="ai-api"?"AI summary generated via connected AI provider.":"Metadata summary only (no AI provider connected — deterministic metadata fields).";
         $("#summaryText").textContent=pack.summary||"";$("#summaryText").hidden=!pack.summary;
         const ul=$("#summaryBullets");ul.replaceChildren();(pack.bullets||[]).forEach(b=>{const li=document.createElement("li");li.textContent=b;ul.append(li)});ul.hidden=!(pack.bullets&&pack.bullets.length);
         lastHashtags=pack.hashtags||[];const chips=$("#hashtagChips");chips.replaceChildren();lastHashtags.forEach(tag=>{const btn=document.createElement("button");btn.type="button";btn.className="hashtag-chip";btn.textContent=tag;btn.addEventListener("click",()=>{navigator.clipboard?.writeText(tag)});chips.append(btn)});
