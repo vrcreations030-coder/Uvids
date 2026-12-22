@@ -79,11 +79,29 @@ def validate_request(data: object, operation: str) -> tuple[dict | None, str | N
     return {"url": url, "format": fmt}, None
 
 
+MIME_BY_EXT = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".mkv": "video/x-matroska",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+}
+
+
+def guess_media_mime(file_path: Path) -> str:
+    return MIME_BY_EXT.get(file_path.suffix.lower(), "application/octet-stream")
+
+
 def sanitize_inspection_info(info: object) -> dict:
     if not isinstance(info, dict):
         raise ValueError("invalid_provider_response")
     title = info.get("title")
     extractor = info.get("extractor_key")
+    uploader = info.get("uploader") or info.get("channel")
+    thumbnail = info.get("thumbnail")
     duration = info.get("duration")
     if not isinstance(title, str):
         title = None
@@ -93,6 +111,14 @@ def sanitize_inspection_info(info: object) -> dict:
         extractor = None
     else:
         extractor = extractor[:120]
+    if not isinstance(uploader, str):
+        uploader = None
+    else:
+        uploader = uploader[:160]
+    if not isinstance(thumbnail, str) or not thumbnail.startswith("https://"):
+        thumbnail = None
+    else:
+        thumbnail = thumbnail[:1024]
     try:
         valid_duration = not isinstance(duration, bool) and isinstance(duration, (int, float)) and math.isfinite(float(duration)) and duration >= 0
     except (OverflowError, ValueError):
@@ -115,7 +141,15 @@ def sanitize_inspection_info(info: object) -> dict:
                 "height": height if isinstance(height, int) and not isinstance(height, bool) and 0 <= height <= 10000 else None,
                 "filesize": filesize if isinstance(filesize, int) and not isinstance(filesize, bool) and 0 <= filesize <= MAX_FILE_BYTES else None
             })
-    return {"title": title, "extractor": extractor, "durationSeconds": duration, "formats": formats, "downloadStarted": False}
+    return {
+        "title": title,
+        "extractor": extractor,
+        "author": uploader,
+        "thumbnail": thumbnail,
+        "durationSeconds": duration,
+        "formats": formats,
+        "downloadStarted": False,
+    }
 
 
 def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
@@ -168,6 +202,7 @@ class Handler(BaseHTTPRequestHandler):
             "service": "uvids-isolated-media-engine",
             "allowedDomainsConfigured": len(ALLOWED_DOMAINS),
             "ytDlpInstalled": shutil.which("yt-dlp") is not None,
+            "ffmpegInstalled": shutil.which("ffmpeg") is not None,
             "executionEnabled": bool(ENGINE_TOKEN and ALLOWED_DOMAINS and shutil.which("yt-dlp"))
         })
 
@@ -246,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         file_path = files[0]
         self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Type", guess_media_mime(file_path))
         self.send_header("Content-Disposition", 'attachment; filename="' + re.sub(r'[^A-Za-z0-9._-]', '_', file_path.name)[:180] + '"')
         self.send_header("Content-Length", str(file_path.stat().st_size))
         self.send_header("X-Uvids-Job-Id", job_id)

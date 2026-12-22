@@ -103,6 +103,29 @@ class ValidationTests(unittest.TestCase):
         _, error = engine.validate_public_url("https://media.example.com:abc/video")
         self.assertEqual(error, "host_resolution_failed")
 
+    def test_guess_media_mime(self):
+        from pathlib import Path
+        self.assertEqual(engine.guess_media_mime(Path("clip.mp4")), "video/mp4")
+        self.assertEqual(engine.guess_media_mime(Path("audio.mp3")), "audio/mpeg")
+        self.assertEqual(engine.guess_media_mime(Path("unknown.xyz")), "application/octet-stream")
+
+    def test_sanitize_inspection_info_handles_thumbnail_and_uploader(self):
+        sanitized = engine.sanitize_inspection_info({
+            "title": "Test Video",
+            "extractor_key": "Youtube",
+            "uploader": "Basari",
+            "thumbnail": "http://insecure.example.com/thumb.jpg",
+            "duration": 42,
+            "formats": [],
+        })
+        self.assertEqual(sanitized["author"], "Basari")
+        self.assertIsNone(sanitized["thumbnail"])
+        sanitized_https = engine.sanitize_inspection_info({
+            "title": "Test Video",
+            "thumbnail": "https://cdn.example.com/thumb.jpg",
+        })
+        self.assertEqual(sanitized_https["thumbnail"], "https://cdn.example.com/thumb.jpg")
+
 
 if __name__ == "__main__":
     unittest.main()

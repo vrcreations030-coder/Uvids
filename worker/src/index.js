@@ -1,6 +1,7 @@
 import { createPlan } from "./orchestrator.js";
 import { selectEligibleProviders } from "./provider-router.js";
 import { inspectMediaOutput, createBoundedMediaStream } from "./output-guard.js";
+import { fetchPublicMetadataFallback, runCreatorPack, runTranscription } from "./ai-toolkit.js";
 
 const AGENTS = [
   ["master-commander", "BHOOPENDRA PATEL · AI Commander", "Coordinates all nine specialist roles; cannot override the independent security veto."],
@@ -36,7 +37,8 @@ const PLATFORMS = [
   { id: "threads", name: "Threads", domains: ["threads.net"], status: "adapter-not-connected" },
   { id: "tumblr", name: "Tumblr", domains: ["tumblr.com"], status: "adapter-not-connected" },
   { id: "bilibili", name: "Bilibili", domains: ["bilibili.com", "b23.tv"], status: "adapter-not-connected" },
-  { id: "odysee", name: "Odysee", domains: ["odysee.com"], status: "adapter-not-connected" }
+  { id: "odysee", name: "Odysee", domains: ["odysee.com"], status: "adapter-not-connected" },
+  { id: "rednote", name: "RedNote", domains: ["xiaohongshu.com", "xhslink.com"], status: "adapter-not-connected" }
 ];
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
@@ -298,9 +300,6 @@ async function processMediaJob(jobId, env) {
     return;
   }
   await setAgentTaskState(env, jobId, "security-guardian", "succeeded", null, { policy: plan.policy.code });
-  if (!env.MEDIA_ENGINE_URL || !env.MEDIA_ENGINE_TOKEN) { await finishJob(env, jobId, "failed", "media_engine_not_configured"); return; }
-  if (job.task_type === "download" && !env.MEDIA_BUCKET) { await finishJob(env, jobId, "failed", "media_bucket_not_configured"); return; }
-  if (!["inspect", "download"].includes(job.task_type)) { await finishJob(env, jobId, "failed", "task_adapter_not_connected"); return; }
 
   let target;
   try { target = new URL(request.url); } catch {
@@ -312,11 +311,69 @@ async function processMediaJob(jobId, env) {
     await finishJob(env, jobId, "failed", "url_rejected"); return;
   }
   const platform = platformFor(target.hostname);
-  if (!platform) {
+  if (!platform && !["creator_pack", "transcribe"].includes(job.task_type)) {
     await setAgentTaskState(env, jobId, "platform-intelligence", "failed", "platform_not_catalogued");
     await finishJob(env, jobId, "failed", "platform_not_catalogued"); return;
   }
-  await setAgentTaskState(env, jobId, "platform-intelligence", "succeeded", null, { platform: platform.id });
+  await setAgentTaskState(env, jobId, "platform-intelligence", "succeeded", null, { platform: platform ? platform.id : "direct" });
+
+  if (job.task_type === "creator_pack") {
+    const fallback = await fetchPublicMetadataFallback(request.url, platform ? platform.id : null);
+    const pack = await runCreatorPack(env, { url: request.url, platformId: platform ? platform.id : "direct", metadata: fallback.available ? fallback.metadata : null });
+    await env.DB.prepare("INSERT OR REPLACE INTO media_job_results (id, job_id, result_json, created_at) VALUES (?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), jobId, JSON.stringify({ creatorPack: pack, metadata: fallback.available ? fallback.metadata : null }), new Date().toISOString()).run();
+    if (!pack.available) {
+      await setAgentTaskState(env, jobId, "creator-ai", "failed", pack.reason || "ai_provider_not_configured");
+      await finishJob(env, jobId, "failed", pack.reason || "ai_provider_not_configured");
+      return;
+    }
+    await setAgentTaskState(env, jobId, "creator-ai", "succeeded", null, { provider: pack.provider });
+    await finishJob(env, jobId, "succeeded");
+    return;
+  }
+
+  if (job.task_type === "transcribe") {
+    let audioBytes = null;
+    let audioMime = "audio/mpeg";
+    if (env.MEDIA_ENGINE_URL && env.MEDIA_ENGINE_TOKEN && platform) {
+      const route = await selectEngineProvider(env, platform.id, "download", "Audio · MP3");
+      const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+      if (route.eligible && engineUrl) {
+        try {
+          const upstream = await fetch(new URL("/v1/download", engineUrl), {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json" },
+            body: JSON.stringify({ url: request.url, rightsConfirmed: true, format: "Audio · MP3" }),
+            signal: AbortSignal.timeout(120000)
+          });
+          if (upstream.ok) {
+            const len = Number(upstream.headers.get("Content-Length") || 0);
+            if (len > 0 && len <= 25 * 1024 * 1024) {
+              audioBytes = await upstream.arrayBuffer();
+              audioMime = upstream.headers.get("Content-Type") || "audio/mpeg";
+            }
+          }
+        } catch {
+          // Handled below by runTranscription reporting audio_source_unavailable.
+        }
+      }
+    }
+    const transcript = await runTranscription(env, { audioBytes, audioMime });
+    await env.DB.prepare("INSERT OR REPLACE INTO media_job_results (id, job_id, result_json, created_at) VALUES (?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), jobId, JSON.stringify({ transcript }), new Date().toISOString()).run();
+    if (!transcript.available) {
+      await setAgentTaskState(env, jobId, "transcript-ai", "failed", transcript.reason || "transcription_unavailable");
+      await finishJob(env, jobId, "failed", transcript.reason || "transcription_unavailable");
+      return;
+    }
+    await setAgentTaskState(env, jobId, "transcript-ai", "succeeded", null, { provider: transcript.provider });
+    await finishJob(env, jobId, "succeeded");
+    return;
+  }
+
+  if (!env.MEDIA_ENGINE_URL || !env.MEDIA_ENGINE_TOKEN) { await finishJob(env, jobId, "failed", "media_engine_not_configured"); return; }
+  if (job.task_type === "download" && !env.MEDIA_BUCKET) { await finishJob(env, jobId, "failed", "media_bucket_not_configured"); return; }
+  if (!["inspect", "download"].includes(job.task_type)) { await finishJob(env, jobId, "failed", "task_adapter_not_connected"); return; }
 
   const operation = job.task_type === "inspect" ? "inspect" : "download";
   const format = job.task_type === "inspect" ? "metadata" : (request.format || "Original quality");
@@ -446,6 +503,37 @@ async function dispatchPendingJobs(env) {
   return { dispatched, skipped: false };
 }
 
+const MEMORY_RATE_LIMITS = new Map();
+
+async function checkRateLimit(request, env, scope, limit = 20, windowSeconds = 60) {
+  const clientIp = (request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "local").split(",")[0].trim();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${scope}:${clientIp}`));
+  const keyHash = [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+  const windowStart = Math.floor(Date.now() / (windowSeconds * 1000)) * windowSeconds;
+
+  if (env.DB) {
+    try {
+      const existing = await env.DB.prepare("SELECT window_start, count FROM rate_limits WHERE key_hash = ?").bind(keyHash).first();
+      const currentCount = existing && Number(existing.window_start) === windowStart ? Number(existing.count) : 0;
+      if (currentCount >= limit) {
+        return { allowed: false, retryAfter: windowSeconds };
+      }
+      const nextCount = currentCount + 1;
+      await env.DB.prepare("INSERT INTO rate_limits (key_hash, window_start, count, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(key_hash) DO UPDATE SET window_start = excluded.window_start, count = excluded.count, updated_at = excluded.updated_at")
+        .bind(keyHash, windowStart, nextCount, new Date().toISOString()).run();
+      return { allowed: true, remaining: Math.max(0, limit - nextCount) };
+    } catch {
+      // Fall back to isolate-local memory if rate_limits table is not migrated yet.
+    }
+  }
+
+  const prev = MEMORY_RATE_LIMITS.get(keyHash);
+  const count = prev && prev.windowStart === windowStart ? prev.count : 0;
+  if (count >= limit) return { allowed: false, retryAfter: windowSeconds };
+  MEMORY_RATE_LIMITS.set(keyHash, { windowStart, count: count + 1 });
+  return { allowed: true, remaining: Math.max(0, limit - (count + 1)) };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const tasks = [dispatchPendingJobs(env), cleanupExpiredOutputs(env), checkEngineHealth(env)];
@@ -505,7 +593,7 @@ export default {
     const jobPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})$/i);
     const cancelPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/cancel$/i);
     const downloadPath = path.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})\/download$/i);
-    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
+    const protectedPaths = ["/api/v1/agents", "/api/v1/platforms", "/api/v1/media/inspect", "/api/v1/orchestrator/plan", "/api/v1/jobs", "/api/v1/ops/summary", "/api/v1/ops/jobs", "/api/v1/ops/errors", "/api/v1/providers/route", "/api/v1/reports/hourly/latest", "/api/v1/engine/health", "/api/v1/media/engine/inspect", "/api/v1/admin/provider-capabilities"];
     const isProtectedJobRead = Boolean(jobPath) && request.method === "GET";
     const isProtectedJobCancel = Boolean(cancelPath) && request.method === "POST";
     const isProtectedJobDownload = Boolean(downloadPath) && request.method === "GET";
@@ -844,6 +932,191 @@ export default {
         extractionStarted: false,
         message: "URL syntax and host policy checked. No media was fetched; a verified provider adapter is not connected."
       }, 200, headers);
+    }
+
+    if (path === "/api/v1/ops/jobs" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const rows = await env.DB.prepare("SELECT id, task_type, state, policy_code, error_code, created_at, updated_at FROM media_jobs ORDER BY created_at DESC LIMIT 30").all();
+      return json({ jobs: rows.results || [] }, 200, headers);
+    }
+
+    if (path === "/api/v1/ops/errors" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const [failedJobs, securityEvents, healthErrors] = await Promise.all([
+        env.DB.prepare("SELECT id, task_type, error_code, updated_at FROM media_jobs WHERE state = 'failed' ORDER BY updated_at DESC LIMIT 20").all(),
+        env.DB.prepare("SELECT id, severity, event_type, subject_id, detail_json, created_at FROM security_events ORDER BY created_at DESC LIMIT 20").all(),
+        env.DB.prepare("SELECT provider_id, status, http_status, error_code, checked_at FROM provider_health_logs WHERE status != 'healthy' ORDER BY checked_at DESC LIMIT 20").all()
+      ]);
+      return json({
+        failedJobs: failedJobs.results || [],
+        securityEvents: securityEvents.results || [],
+        providerHealthErrors: healthErrors.results || []
+      }, 200, headers);
+    }
+
+    if (path === "/api/v1/public/inspect" && request.method === "POST") {
+      const rate = await checkRateLimit(request, env, "public_inspect", 30, 60);
+      if (!rate.allowed) return json({ error: "rate_limited", message: "Too many requests. Please wait a moment and try again." }, 429, { ...headers, "Retry-After": String(rate.retryAfter) });
+      const parsed = await readJsonLimited(request, 8192);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
+      if (!body || typeof body.url !== "string" || body.url.length > 4096) return json({ error: "invalid_url", message: "Provide a valid HTTPS media URL." }, 400, headers);
+      let target;
+      try { target = new URL(body.url); } catch { return json({ error: "invalid_url", message: "This address does not look like a valid URL." }, 400, headers); }
+      if (target.protocol !== "https:" || target.username || target.password || isPrivateHost(target.hostname)) {
+        return json({ error: "url_rejected", message: "Only public HTTPS URLs without credentials or private addresses are accepted." }, 400, headers);
+      }
+      const platform = platformFor(target.hostname);
+      const readiness = await getMediaReadiness(env);
+
+      if (platform && readiness.inspectionEnabled) {
+        const route = await selectEngineProvider(env, platform.id, "inspect", "metadata");
+        const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+        if (route.eligible && route.selected.adapterKey === "uvids-isolated-engine" && engineUrl) {
+          try {
+            const upstream = await fetch(new URL("/v1/inspect", engineUrl), {
+              method: "POST",
+              headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json", "Accept": "application/json" },
+              body: JSON.stringify({ url: body.url }),
+              signal: AbortSignal.timeout(45000)
+            });
+            const payload = await upstream.json().catch(() => null);
+            if (upstream.ok && payload) {
+              return json({
+                inspected: true,
+                platform: platform.name,
+                platformId: platform.id,
+                metadataSource: "isolated-engine",
+                downloadSupported: readiness.mediaExecutionEnabled,
+                metadata: payload
+              }, 200, headers);
+            }
+          } catch {
+            // Fall back to safe public oEmbed/direct check below.
+          }
+        }
+      }
+
+      const fallback = await fetchPublicMetadataFallback(body.url, platform ? platform.id : null);
+      if (fallback.available) {
+        return json({
+          inspected: true,
+          platform: platform ? platform.name : "Direct Media",
+          platformId: platform ? platform.id : "direct",
+          metadataSource: fallback.source,
+          downloadSupported: Boolean(fallback.downloadSupported || (platform && readiness.mediaExecutionEnabled)),
+          metadata: fallback.metadata
+        }, 200, headers);
+      }
+
+      return json({
+        inspected: false,
+        platform: platform ? platform.name : "unrecognized",
+        platformId: platform ? platform.id : null,
+        adapterStatus: platform ? platform.status : "unsupported",
+        metadataSource: "none",
+        downloadSupported: false,
+        reason: fallback.reason || "engine_not_connected",
+        message: platform
+          ? `${platform.name} link recognized. Live media extraction is not connected for this platform yet.`
+          : "URL syntax verified, but this domain is not a recognized platform or direct media file."
+      }, 200, headers);
+    }
+
+    if (path === "/api/v1/public/jobs" && request.method === "POST") {
+      const rate = await checkRateLimit(request, env, "public_jobs", 12, 60);
+      if (!rate.allowed) return json({ error: "rate_limited", message: "Too many job requests. Please wait a minute." }, 429, { ...headers, "Retry-After": String(rate.retryAfter) });
+      if (!env.DB) return json({ error: "database_not_configured", message: "Job persistence (D1) is not configured in this environment." }, 503, headers);
+      const parsed = await readJsonLimited(request, 8192);
+      if (!parsed.ok) return json({ error: parsed.error }, parsed.error === "payload_too_large" ? 413 : 400, headers);
+      const body = parsed.value;
+      if (!body || !["download", "transcribe", "creator_pack"].includes(body.task) || body.publicMedia !== true || body.rightsConfirmed !== true || typeof body.url !== "string" || body.url.length > 4096) {
+        return json({ error: "invalid_job_request", message: "Task, public URL, publicMedia confirmation, and rights confirmation are required." }, 400, headers);
+      }
+      let target;
+      try { target = new URL(body.url); } catch { return json({ error: "invalid_url" }, 400, headers); }
+      if (target.protocol !== "https:" || target.username || target.password || isPrivateHost(target.hostname)) {
+        return json({ error: "url_rejected" }, 400, headers);
+      }
+      const platform = platformFor(target.hostname);
+      if (!platform && body.task === "download") return json({ error: "platform_not_catalogued" }, 422, headers);
+      const format = body.format || "Original quality";
+      if (body.task === "download" && !["Original quality", "1080p", "720p", "Audio · MP3"].includes(format)) {
+        return json({ error: "unsupported_format" }, 400, headers);
+      }
+      const plan = createPlan({ task: body.task, publicMedia: true, rightsConfirmed: true, url: body.url, format });
+      if (!plan.accepted) { await logSecurityDecision(env, body.task, plan.policy.code); return json({ accepted: false, plan }, 422, headers); }
+
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const requestJson = JSON.stringify({ task: body.task, publicMedia: true, rightsConfirmed: true, url: body.url, format });
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO media_jobs (id, task_type, state, request_json, policy_code, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?, ?)")
+          .bind(id, body.task, requestJson, plan.policy.code, now, now),
+        ...plan.tasks.map(task => env.DB.prepare("INSERT INTO agent_tasks (id, job_id, agent_id, sequence_no, state, created_at, updated_at) VALUES (?, ?, ?, ?, 'planned', ?, ?)")
+          .bind(crypto.randomUUID(), id, task.agentId, task.sequence, now, now)),
+        env.DB.prepare("INSERT INTO job_dispatch_outbox (id, job_id, state, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)")
+          .bind(crypto.randomUUID(), id, now, now)
+      ]);
+
+      let dispatchState = "pending";
+      if (env.MEDIA_JOBS_QUEUE) {
+        try {
+          await env.MEDIA_JOBS_QUEUE.send({ jobId: id });
+          await env.DB.prepare("UPDATE job_dispatch_outbox SET state = 'sent', attempt_count = attempt_count + 1, updated_at = ? WHERE job_id = ?")
+            .bind(new Date().toISOString(), id).run();
+          dispatchState = "sent";
+        } catch {
+          dispatchState = "pending";
+        }
+      } else if (body.task === "creator_pack" || body.task === "transcribe") {
+        await processMediaJob(id, env);
+        dispatchState = "inline";
+      }
+      return json({ accepted: true, dispatchState, job: { id, taskType: body.task, state: "queued", createdAt: now } }, 201, headers);
+    }
+
+    const publicJobPath = path.match(/^\/api\/v1\/public\/jobs\/([0-9a-f-]{36})$/i);
+    if (publicJobPath && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
+      const job = await env.DB.prepare("SELECT id, task_type, state, error_code, created_at, updated_at FROM media_jobs WHERE id = ?")
+        .bind(publicJobPath[1]).first();
+      if (!job) return json({ error: "job_not_found" }, 404, headers);
+      const [tasks, output, result] = await Promise.all([
+        env.DB.prepare("SELECT agent_id, sequence_no, state, error_code FROM agent_tasks WHERE job_id = ? ORDER BY sequence_no").bind(publicJobPath[1]).all(),
+        env.DB.prepare("SELECT file_name, content_type, size_bytes, expires_at FROM media_outputs WHERE job_id = ?").bind(publicJobPath[1]).first(),
+        env.DB.prepare("SELECT result_json FROM media_job_results WHERE job_id = ?").bind(publicJobPath[1]).first()
+      ]);
+      let data = null;
+      if (result) { try { data = JSON.parse(result.result_json); } catch { data = null; } }
+      return json({
+        job,
+        tasks: tasks.results || [],
+        output: output || null,
+        result: data,
+        downloadPath: output && job.state === "succeeded" ? `/api/v1/public/jobs/${job.id}/download` : null
+      }, 200, headers);
+    }
+
+    const publicDownloadPath = path.match(/^\/api\/v1\/public\/jobs\/([0-9a-f-]{36})\/download$/i);
+    if (publicDownloadPath && request.method === "GET") {
+      if (!env.DB || !env.MEDIA_BUCKET) return json({ error: "storage_not_configured" }, 503, headers);
+      const output = await env.DB.prepare("SELECT object_key, file_name, content_type, size_bytes, expires_at FROM media_outputs WHERE job_id = ?")
+        .bind(publicDownloadPath[1]).first();
+      if (!output) return json({ error: "output_not_found" }, 404, headers);
+      if (Date.parse(output.expires_at) <= Date.now()) return json({ error: "output_expired" }, 410, headers);
+      const object = await env.MEDIA_BUCKET.get(output.object_key);
+      if (!object) return json({ error: "output_missing" }, 410, headers);
+      return new Response(object.body, {
+        status: 200,
+        headers: {
+          ...headers,
+          "Content-Type": output.content_type,
+          "Content-Length": String(output.size_bytes),
+          "Content-Disposition": `attachment; filename="${output.file_name.replace(/[^A-Za-z0-9._-]/g, "_")}"`,
+          "Cache-Control": "private, no-store"
+        }
+      });
     }
 
     return json({ error: "not_found" }, 404, headers);
