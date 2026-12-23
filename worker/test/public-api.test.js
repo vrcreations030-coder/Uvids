@@ -6,7 +6,8 @@ import {
   segmentsToVtt,
   fetchPublicMetadataFallback,
   runCreatorPack,
-  runTranscription
+  runTranscription,
+  runVisualIntelligence
 } from "../src/ai-toolkit.js";
 
 function makeMemoryDb() {
@@ -27,6 +28,14 @@ function makeMemoryDb() {
       const stmt = {
         bind(...a) { args = a; return stmt; },
         async first() {
+          if (sql.includes("INSERT INTO rate_limits")) {
+            const [keyHash, windowStart, updatedAt] = args;
+            const prev = tables.rate_limits.get(keyHash);
+            const nextCount = prev && Number(prev.window_start) === Number(windowStart) ? Number(prev.count) + 1 : 1;
+            const row = { key_hash: keyHash, window_start: windowStart, count: nextCount, updated_at: updatedAt };
+            tables.rate_limits.set(keyHash, row);
+            return { count: nextCount };
+          }
           if (sql.includes("FROM rate_limits WHERE key_hash")) {
             return tables.rate_limits.get(args[0]) || null;
           }
@@ -59,9 +68,16 @@ function makeMemoryDb() {
           return { results: [] };
         },
         async run() {
-          if (sql.includes("INSERT INTO rate_limits")) {
-            tables.rate_limits.set(args[0], { key_hash: args[0], window_start: args[1], count: args[2], updated_at: args[3] });
-            return { meta: { changes: 1 } };
+          if (sql.includes("DELETE FROM rate_limits WHERE window_start < ?")) {
+            const cutoff = Number(args[0]);
+            let changes = 0;
+            for (const [k, v] of tables.rate_limits.entries()) {
+              if (Number(v.window_start) < cutoff) {
+                tables.rate_limits.delete(k);
+                changes++;
+              }
+            }
+            return { meta: { changes } };
           }
           if (sql.includes("INSERT INTO media_jobs")) {
             tables.media_jobs.set(args[0], {
@@ -132,7 +148,7 @@ test("fetchPublicMetadataFallback retrieves YouTube oEmbed and direct media HEAD
   );
   assert.equal(direct.available, true);
   assert.equal(direct.source, "direct-head");
-  assert.equal(direct.downloadSupported, true);
+  assert.equal(direct.downloadSupported, false);
   assert.equal(direct.metadata.formats[0].filesize, 1048576);
 });
 
@@ -269,3 +285,192 @@ test("all 22 catalogued platforms are detected by /api/v1/public/inspect", async
     globalThis.fetch = originalFetch;
   }
 });
+
+test("direct MP4/MP3 inspect never claims downloadSupported when public jobs rejects uncatalogued downloads", async () => {
+  const db = makeMemoryDb();
+  const env = { DB: db, APP_ORIGIN: "https://uvids.pages.dev" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const contentType = String(url).endsWith(".mp3") ? "audio/mpeg" : "video/mp4";
+    return new Response(null, { status: 200, headers: { "Content-Type": contentType, "Content-Length": "2048" } });
+  };
+  try {
+    for (const [idx, mediaUrl] of ["https://cdn.example.com/clip.mp4", "https://cdn.example.com/track.mp3"].entries()) {
+      const inspectRes = await worker.fetch(new Request("https://api.example/api/v1/public/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": `198.51.100.${50 + idx}` },
+        body: JSON.stringify({ url: mediaUrl })
+      }), env);
+      assert.equal(inspectRes.status, 200);
+      const inspectBody = await inspectRes.json();
+      assert.equal(inspectBody.inspected, true);
+      assert.equal(inspectBody.metadataSource, "direct-head");
+      assert.equal(inspectBody.downloadSupported, false);
+
+      const jobRes = await worker.fetch(new Request("https://api.example/api/v1/public/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": `198.51.100.${60 + idx}` },
+        body: JSON.stringify({ task: "download", publicMedia: true, rightsConfirmed: true, url: mediaUrl })
+      }), env);
+      assert.equal(jobRes.status, 422);
+      const jobBody = await jobRes.json();
+      assert.equal(jobBody.error, "platform_not_catalogued");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("atomic D1 rate limiting enforces exact limit under concurrent requests", async () => {
+  const db = makeMemoryDb();
+  const env = { DB: db };
+  const requests = Array.from({ length: 15 }, () =>
+    worker.fetch(new Request("https://api.example/api/v1/public/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.99" },
+      body: JSON.stringify({ task: "creator_pack", publicMedia: true, rightsConfirmed: true, url: "https://www.youtube.com/watch?v=concurrent" })
+    }), env)
+  );
+  const responses = await Promise.all(requests);
+  const statuses = responses.map(r => r.status);
+  assert.equal(statuses.filter(s => s === 201).length, 12);
+  assert.equal(statuses.filter(s => s === 429).length, 3);
+});
+
+test("scheduled cleanup deletes expired rate_limits rows without deleting active records", async () => {
+  const db = makeMemoryDb();
+  const nowMs = Date.UTC(2026, 11, 22, 17, 0, 0);
+  const currentWindow = Math.floor(nowMs / 60000) * 60;
+  db.tables.rate_limits.set("expired-key", { key_hash: "expired-key", window_start: currentWindow - 120, count: 5, updated_at: "2026-12-22T16:58:00.000Z" });
+  db.tables.rate_limits.set("previous-key", { key_hash: "previous-key", window_start: currentWindow - 60, count: 3, updated_at: "2026-12-22T16:59:00.000Z" });
+  db.tables.rate_limits.set("active-key", { key_hash: "active-key", window_start: currentWindow, count: 2, updated_at: "2026-12-22T17:00:00.000Z" });
+
+  const results = await worker.scheduled(
+    { cron: "0 * * * *", scheduledTime: nowMs },
+    { DB: db },
+    { waitUntil: p => p }
+  );
+  const cleanupResult = results[4].value;
+  assert.equal(cleanupResult.deleted, 1);
+  assert.equal(db.tables.rate_limits.has("expired-key"), false);
+  assert.equal(db.tables.rate_limits.has("previous-key"), true);
+  assert.equal(db.tables.rate_limits.has("active-key"), true);
+});
+
+test("runVisualIntelligence supports AI provider, honest metadata fallback, and unavailable state", async () => {
+  const aiResult = await runVisualIntelligence(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    {
+      url: "https://www.youtube.com/watch?v=demo",
+      platformId: "youtube",
+      metadata: { title: "Demo Video", author: "Basari", thumbnail: "https://i.ytimg.com/vi/demo/hqdefault.jpg" },
+      creatorPack: { available: true, summary: "A concise demo summary." }
+    },
+    async () => new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            altText: "A high-contrast thumbnail showing the Demo Video studio desk.",
+            concepts: ["Bold 3-word title card", "Split before/after frame"],
+            visualNotes: "Use crisp navy and gold accents."
+          })
+        }
+      }]
+    }), { status: 200 })
+  );
+  assert.equal(aiResult.available, true);
+  assert.equal(aiResult.provider, "ai-api");
+  assert.equal(aiResult.capability, "ai-text-visual-brief");
+  assert.equal(aiResult.pixelsInspected, false);
+  assert.equal(aiResult.thumbnailUrl, "https://i.ytimg.com/vi/demo/hqdefault.jpg");
+  assert.equal(aiResult.concepts.length, 2);
+
+  const fallbackThumb = await runVisualIntelligence(
+    {},
+    { url: "https://www.youtube.com/watch?v=demo", platformId: "youtube", metadata: { title: "Demo Video", author: "Basari", thumbnail: "https://i.ytimg.com/vi/demo/hqdefault.jpg" } }
+  );
+  assert.equal(fallbackThumb.available, true);
+  assert.equal(fallbackThumb.provider, "metadata-fallback");
+  assert.equal(fallbackThumb.capability, "thumbnail-metadata-inspection");
+  assert.equal(fallbackThumb.pixelsInspected, false);
+  assert.match(fallbackThumb.altText, /Demo Video/);
+  assert.match(fallbackThumb.visualNotes, /no AI model was called/i);
+  assert.match(fallbackThumb.concepts[1], /not fetched or pixel-inspected/i);
+
+  const fallbackNoHttpsThumb = await runVisualIntelligence(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    { url: "https://www.youtube.com/watch?v=demo", platformId: "youtube", metadata: { title: "Insecure Thumb", thumbnail: "http://example.com/t.jpg" } },
+    async () => new Response("error", { status: 500 })
+  );
+  assert.equal(fallbackNoHttpsThumb.available, true);
+  assert.equal(fallbackNoHttpsThumb.provider, "metadata-fallback");
+  assert.equal(fallbackNoHttpsThumb.providerConfigured, true);
+  assert.equal(fallbackNoHttpsThumb.capability, "metadata-only-brief");
+  assert.equal(fallbackNoHttpsThumb.thumbnailUrl, null);
+  assert.equal(fallbackNoHttpsThumb.altText, null);
+
+  const badThumbUrl = await runVisualIntelligence(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    { url: "https://www.youtube.com/watch?v=demo", platformId: "youtube", metadata: { title: "Bad Thumb", thumbnail: "https://user:pass@127.0.0.1/img.jpg" } },
+    async () => new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ altText: "Valid alt", concepts: ["", 123, {}, "Keep me"], visualNotes: "Notes" }) } }]
+    }), { status: 200 })
+  );
+  assert.equal(badThumbUrl.thumbnailUrl, null);
+  assert.deepEqual(badThumbUrl.concepts, ["Keep me"]);
+
+  const unavailable = await runVisualIntelligence({}, { url: "https://example.com/unknown", platformId: "direct", metadata: null });
+  assert.equal(unavailable.available, false);
+  assert.equal(unavailable.provider, "none");
+  assert.equal(unavailable.pixelsInspected, false);
+  assert.equal(unavailable.reason, "visual_metadata_unavailable");
+});
+
+test("runCreatorPack distinguishes ai_provider_request_failed and reports usedTranscript honestly", async () => {
+  const failed = await runCreatorPack(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    { url: "https://example.com/x", platformId: "direct", metadata: null, transcriptText: "hello" },
+    async () => new Response("server error", { status: 500 })
+  );
+  assert.equal(failed.available, false);
+  assert.equal(failed.providerConfigured, true);
+  assert.equal(failed.usedTranscript, false);
+  assert.equal(failed.reason, "ai_provider_request_failed");
+
+  const fallbackWithTx = await runCreatorPack(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    { url: "https://youtube.com/watch?v=1", platformId: "youtube", metadata: { title: "Fallback Demo" }, transcriptText: "Some transcript" },
+    async () => new Response("bad json", { status: 200 })
+  );
+  assert.equal(fallbackWithTx.available, true);
+  assert.equal(fallbackWithTx.provider, "metadata-fallback");
+  assert.equal(fallbackWithTx.providerConfigured, true);
+  assert.equal(fallbackWithTx.usedTranscript, false);
+
+  const okWithTx = await runCreatorPack(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    { url: "https://youtube.com/watch?v=1", platformId: "youtube", metadata: { title: "AI Demo" }, transcriptText: "Actual spoken words" },
+    async () => new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ summary: "OK", bullets: ["One"], hashtags: ["#ai"] }) } }]
+    }), { status: 200 })
+  );
+  assert.equal(okWithTx.usedTranscript, true);
+  assert.equal(okWithTx.providerConfigured, true);
+});
+
+test("inline creator_pack returns actual terminal state instead of queued", async () => {
+  const db = makeMemoryDb();
+  const env = { DB: db };
+  const res = await worker.fetch(new Request("https://api.example/api/v1/public/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.77" },
+    body: JSON.stringify({ task: "creator_pack", publicMedia: true, rightsConfirmed: true, url: "https://www.instagram.com/reel/no-meta/" })
+  }), env);
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.dispatchState, "inline");
+  assert.equal(body.job.state, "failed");
+});
+
+
+

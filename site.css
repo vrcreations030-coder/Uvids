@@ -143,6 +143,8 @@
 .hashtag-chip{border:1px solid #d5e2f7;background:#f2f7ff;color:#1d53cb;padding:6px 10px;border-radius:99px;font-size:11px;font-weight:700;cursor:pointer}
 .hashtag-chip:hover{background:#e3eeff}
 .honest-note{font-size:11px;color:#5f6f87;line-height:1.65;margin:0}
+.visual-insights{margin-top:14px;padding-top:14px;border-top:1px solid #e4ebf5}
+.visual-insights[hidden]{display:none}
 @media(max-width:680px){.media-preview{flex-direction:column;align-items:flex-start}.media-thumb{width:100%;height:150px;flex:none}.result-tabs{display:grid;grid-template-columns:repeat(4,1fr);padding:0 6px;overflow-x:visible}.result-tabs button{padding:10px 4px;font-size:10px;text-align:center}.tab-panel{padding:14px}}
 
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

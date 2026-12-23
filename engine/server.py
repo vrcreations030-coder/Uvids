@@ -126,6 +126,9 @@ def sanitize_inspection_info(info: object) -> dict:
     if not valid_duration:
         duration = None
     formats = []
+    has_video = False
+    has_audio = False
+    max_height = 0
     raw_formats = info.get("formats")
     if isinstance(raw_formats, list):
         for item in raw_formats[:100]:
@@ -135,21 +138,64 @@ def sanitize_inspection_info(info: object) -> dict:
             ext = item.get("ext")
             height = item.get("height")
             filesize = item.get("filesize")
+            vcodec = item.get("vcodec")
+            acodec = item.get("acodec")
+            ext_lower = ext.lower() if isinstance(ext, str) else ""
+            is_video_container = ext_lower in {"mp4", "webm", "m4v", "mkv", "mov"}
+            valid_height = height if isinstance(height, int) and not isinstance(height, bool) and 0 <= height <= 10000 else None
+            if (vcodec and vcodec != "none") or valid_height or (is_video_container and vcodec != "none"):
+                has_video = True
+                if valid_height and valid_height > max_height:
+                    max_height = valid_height
+            if (acodec and acodec != "none") or (is_video_container and acodec != "none"):
+                has_audio = True
             formats.append({
                 "formatId": format_id[:80] if isinstance(format_id, str) else None,
                 "ext": ext[:12] if isinstance(ext, str) else None,
-                "height": height if isinstance(height, int) and not isinstance(height, bool) and 0 <= height <= 10000 else None,
+                "height": valid_height,
                 "filesize": filesize if isinstance(filesize, int) and not isinstance(filesize, bool) and 0 <= filesize <= MAX_FILE_BYTES else None
             })
+    presets = []
+    if has_video:
+        presets.append("Original quality")
+        if max_height >= 1080:
+            presets.append("1080p")
+        if max_height >= 720:
+            presets.append("720p")
+    if (has_audio or not has_video) and shutil.which("ffmpeg") is not None:
+        presets.append("Audio · MP3")
+    if not presets and formats:
+        presets.append("Original quality")
     return {
         "title": title,
         "extractor": extractor,
         "author": uploader,
         "thumbnail": thumbnail,
         "durationSeconds": duration,
+        "maxHeight": max_height or None,
+        "presets": presets,
         "formats": formats,
         "downloadStarted": False,
     }
+
+
+def classify_ytdlp_error(stderr: str, default_code: str) -> str:
+    text = (stderr or "").lower()
+    if any(k in text for k in ("drm", "paywall", "subscription", "rental", "purchase")):
+        return "drm_or_paywall_blocked"
+    if any(k in text for k in ("sign in to confirm you're not a bot", "not a bot", "http error 429", "too many requests", "rate limit")):
+        return "bot_check_blocked"
+    if any(k in text for k in ("private video", "only works when logged-in", "login required", "use --cookies", "members-only", "empty media response")):
+        return "private_or_login_required"
+    if any(k in text for k in ("not available in your country", "geo", "age-restricted", "sign in to confirm your age")):
+        return "geo_or_age_restricted"
+    if "no video could be found" in text or "no media" in text:
+        return "no_media_found"
+    if "unsupported url" in text:
+        return "unsupported_url"
+    if any(k in text for k in ("video unavailable", "unavailable", "does not exist", "removed", "http error 404", "410")):
+        return "media_unavailable"
+    return default_code
 
 
 def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
@@ -157,13 +203,84 @@ def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.Com
     if not binary:
         raise RuntimeError("yt_dlp_not_installed")
     command = [
-        binary, "--no-config", "--no-cookies", "--no-netrc", "--no-cache-dir",
+        binary, "--no-config", "--no-cookies", "--no-cache-dir",
         "--no-playlist", "--no-warnings", "--socket-timeout", "15",
         "--retries", "2", "--fragment-retries", "2",
         "--restrict-filenames", "--no-progress", *args
     ]
     return subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
                           env={"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"})
+
+
+def run_ffprobe(file_path: Path, timeout: int = 15) -> dict:
+    binary = shutil.which("ffprobe")
+    if not binary:
+        return {
+            "qaStatus": "unavailable",
+            "qaChecked": False,
+            "qaPassed": None,
+            "reason": "ffprobe_not_installed",
+            "streamCount": 0,
+            "videoCodec": None,
+            "audioCodec": None,
+            "width": None,
+            "height": None,
+            "durationSeconds": None,
+            "formatName": None,
+        }
+    command = [
+        binary, "-v", "error", "-print_format", "json",
+        "-show_format", "-show_streams", str(file_path)
+    ]
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, timeout=timeout, check=False,
+            env={"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"}
+        )
+    except subprocess.TimeoutExpired:
+        return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "ffprobe_timeout", "streamCount": 0}
+    if result.returncode != 0:
+        return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "ffprobe_error", "streamCount": 0}
+    try:
+        data = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "ffprobe_invalid_json", "streamCount": 0}
+    streams = data.get("streams") if isinstance(data, dict) else None
+    if not isinstance(streams, list):
+        return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "ffprobe_missing_streams", "streamCount": 0}
+    video_stream = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"), None)
+    audio_stream = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "audio"), None)
+    if not video_stream and not audio_stream:
+        return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "no_playable_streams", "streamCount": len(streams)}
+    fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
+    raw_duration = fmt.get("duration")
+    duration = None
+    try:
+        parsed_dur = float(raw_duration)
+        if math.isfinite(parsed_dur) and parsed_dur >= 0:
+            duration = round(parsed_dur, 3)
+    except (TypeError, ValueError, OverflowError):
+        duration = None
+    width = video_stream.get("width") if video_stream else None
+    height = video_stream.get("height") if video_stream else None
+    valid_w = width if isinstance(width, int) and not isinstance(width, bool) and 0 < width <= 16384 else None
+    valid_h = height if isinstance(height, int) and not isinstance(height, bool) and 0 < height <= 16384 else None
+    vcodec = video_stream.get("codec_name")[:32] if video_stream and isinstance(video_stream.get("codec_name"), str) else None
+    acodec = audio_stream.get("codec_name")[:32] if audio_stream and isinstance(audio_stream.get("codec_name"), str) else None
+    fmt_name = fmt.get("format_name")[:40] if isinstance(fmt.get("format_name"), str) else None
+    return {
+        "qaStatus": "passed",
+        "qaChecked": True,
+        "qaPassed": True,
+        "reason": None,
+        "streamCount": len(streams),
+        "videoCodec": vcodec,
+        "audioCodec": acodec,
+        "width": valid_w,
+        "height": valid_h,
+        "durationSeconds": duration,
+        "formatName": fmt_name,
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -203,6 +320,7 @@ class Handler(BaseHTTPRequestHandler):
             "allowedDomainsConfigured": len(ALLOWED_DOMAINS),
             "ytDlpInstalled": shutil.which("yt-dlp") is not None,
             "ffmpegInstalled": shutil.which("ffmpeg") is not None,
+            "ffprobeInstalled": shutil.which("ffprobe") is not None,
             "executionEnabled": bool(ENGINE_TOKEN and ALLOWED_DOMAINS and shutil.which("yt-dlp"))
         })
 
@@ -232,7 +350,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(504, {"error": "inspection_timeout"})
                 return
             if result.returncode != 0:
-                self._json(422, {"error": "provider_inspection_failed", "detail": result.stderr[-1200:]})
+                self._json(422, {"error": classify_ytdlp_error(result.stderr, "provider_inspection_failed")})
                 return
             if len(result.stdout.encode("utf-8")) > MAX_INSPECT_OUTPUT_BYTES:
                 self._json(502, {"error": "provider_metadata_too_large"})
@@ -246,6 +364,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, payload)
             return
 
+        if request["format"] == "Audio · MP3" and not shutil.which("ffmpeg"):
+            self._json(503, {"error": "ffmpeg_not_installed"})
+            return
         job_id = str(uuid.uuid4())
         job_dir = (OUTPUT_ROOT / job_id).resolve()
         if OUTPUT_ROOT not in job_dir.parents:
@@ -272,19 +393,36 @@ class Handler(BaseHTTPRequestHandler):
             return
         if result.returncode != 0:
             shutil.rmtree(job_dir, ignore_errors=True)
-            self._json(422, {"error": "provider_download_failed", "detail": result.stderr[-1200:]})
+            self._json(422, {"error": classify_ytdlp_error(result.stderr, "provider_download_failed")})
             return
         files = [p for p in job_dir.iterdir() if p.is_file()]
-        if len(files) != 1 or files[0].stat().st_size > MAX_FILE_BYTES:
+        if len(files) != 1 or files[0].stat().st_size <= 0 or files[0].stat().st_size > MAX_FILE_BYTES:
             shutil.rmtree(job_dir, ignore_errors=True)
             self._json(413, {"error": "output_size_or_file_count_rejected"})
             return
         file_path = files[0]
+        qa = run_ffprobe(file_path)
+        if qa["qaStatus"] == "failed":
+            shutil.rmtree(job_dir, ignore_errors=True)
+            self._json(422, {"error": "corrupt_or_empty_media", "qa": qa})
+            return
+        qa_summary = json.dumps({
+            "qaStatus": qa["qaStatus"],
+            "streamCount": qa.get("streamCount", 0),
+            "videoCodec": qa.get("videoCodec"),
+            "audioCodec": qa.get("audioCodec"),
+            "width": qa.get("width"),
+            "height": qa.get("height"),
+            "durationSeconds": qa.get("durationSeconds"),
+            "formatName": qa.get("formatName"),
+        }, separators=(",", ":"))[:512]
         self.send_response(200)
         self.send_header("Content-Type", guess_media_mime(file_path))
         self.send_header("Content-Disposition", 'attachment; filename="' + re.sub(r'[^A-Za-z0-9._-]', '_', file_path.name)[:180] + '"')
         self.send_header("Content-Length", str(file_path.stat().st_size))
         self.send_header("X-Uvids-Job-Id", job_id)
+        self.send_header("X-Uvids-QA", qa["qaStatus"])
+        self.send_header("X-Uvids-Media-Summary", qa_summary)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         try:

@@ -57,6 +57,11 @@
     </div>
     <div class="transcript-box" id="summaryText" hidden></div>
     <ul class="summary-list" id="summaryBullets" hidden></ul>
+    <div class="visual-insights" id="visualBox" hidden>
+      <p class="honest-note" id="visualNote"></p>
+      <div class="transcript-box" id="visualAltText" hidden></div>
+      <ul class="summary-list" id="visualConcepts" hidden></ul>
+    </div>
   </div>
   <div class="tab-panel" id="tab-hashtags" hidden>
     <p class="honest-note" id="hashtagsNote">Platform-ready hashtags appear here after generating the creator pack.</p>
@@ -116,7 +121,7 @@ async function apiFetch(path,opts={}){const base=apiBase||"";const res=await fet
 function renderStudio(data,url,source){
   currentUrl=url;$("#studioWorkspace").hidden=false;$("#downloadProgress").hidden=true;$("#downloadFileLink").hidden=true;
   $("#transcriptBox").hidden=true;$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;lastTranscript=null;
-  $("#summaryText").hidden=true;$("#summaryBullets").hidden=true;$("#hashtagChips").replaceChildren();$("#copyHashtagsBtn").disabled=true;lastHashtags=[];
+  $("#summaryText").hidden=true;$("#summaryBullets").hidden=true;$("#visualBox").hidden=true;$("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;$("#hashtagChips").replaceChildren();$("#copyHashtagsBtn").disabled=true;lastHashtags=[];
   const meta=data.metadata||{};const thumb=$("#mediaThumb");
   if(meta.thumbnail){thumb.src=meta.thumbnail;thumb.hidden=false}else{thumb.hidden=true;thumb.removeAttribute("src")}
   $("#metaPlatform").textContent=data.platform||(source?source[0]:"Public Link");
@@ -126,7 +131,8 @@ function renderStudio(data,url,source){
   const opts=$("#qualityOptions");opts.replaceChildren();
   const canDownload=Boolean(data.downloadSupported);
   if(canDownload){
-    const presets=mode==="audio"?["Audio · MP3"]:["Original quality","1080p","720p","Audio · MP3"];
+    const discovered=Array.isArray(meta.presets)&&meta.presets.length?meta.presets:["Original quality","1080p","720p","Audio · MP3"];
+    const presets=mode==="audio"&&discovered.includes("Audio · MP3")?["Audio · MP3",...discovered.filter(p=>p!=="Audio · MP3")]:discovered;
     presets.forEach((p,idx)=>{const btn=document.createElement("button");btn.type="button";btn.className="format-button"+(idx===0?" active":"");btn.textContent=p;btn.addEventListener("click",()=>{opts.querySelectorAll("button").forEach(x=>x.classList.remove("active"));btn.classList.add("active");selectedFormat=p});opts.append(btn)});
     selectedFormat=presets[0];$("#downloadNote").textContent="Select an output format and confirm rights below to start processing.";$("#rightsBox").hidden=false;$("#startDownloadBtn").hidden=false;
   }else{
@@ -153,7 +159,7 @@ $("#inspectBtn").addEventListener("click",async()=>{
   }finally{$("#inspectBtn").disabled=false}
 });
 async function pollPublicJob(jobId,onUpdate,onDone,onFail){
-  for(let i=0;i<40;i++){
+  for(let i=0;i<90;i++){
     await new Promise(r=>setTimeout(r,1500));
     const data=await apiFetch("/api/v1/public/jobs/"+encodeURIComponent(jobId));
     onUpdate(data);
@@ -164,12 +170,19 @@ async function pollPublicJob(jobId,onUpdate,onDone,onFail){
 }
 $("#startDownloadBtn").addEventListener("click",async()=>{
   if(!$("#rightsConfirmPublic").checked){showResult("!","Rights confirmation required","Please confirm you own or have permission to process this public media.");return}
-  $("#downloadProgress").hidden=false;$("#downloadProgressBar").className="progress-fill";$("#downloadProgressBar").style.width="25%";$("#downloadProgressText").textContent="Submitting download job…";$("#startDownloadBtn").disabled=true;$("#downloadFileLink").hidden=true;
+  $("#downloadProgress").hidden=false;$("#downloadProgressBar").className="progress-fill";$("#downloadProgressBar").style.width="20%";$("#downloadProgressText").textContent="Submitting download job…";$("#startDownloadBtn").disabled=true;$("#downloadFileLink").hidden=true;
   try{
     const created=await apiFetch("/api/v1/public/jobs",{method:"POST",body:JSON.stringify({task:"download",publicMedia:true,rightsConfirmed:true,url:currentUrl,format:selectedFormat})});
-    $("#downloadProgressBar").style.width="50%";$("#downloadProgressText").textContent="Queued (job "+created.job.id.slice(0,8)+")…";
+    $("#downloadProgressBar").style.width="35%";$("#downloadProgressText").textContent="Queued (job "+created.job.id.slice(0,8)+")…";
     await pollPublicJob(created.job.id,d=>{
-      if(d.job.state==="running"){$("#downloadProgressBar").style.width="75%";$("#downloadProgressText").textContent="Processing media…";}
+      const active=(d.tasks||[]).find(t=>t.state==="running");
+      const doneCount=(d.tasks||[]).filter(t=>t.state==="succeeded").length;
+      const total=Math.max(1,(d.tasks||[]).length);
+      if(d.job.state==="running"){
+        const pct=Math.min(90,35+Math.round((doneCount/total)*55));
+        $("#downloadProgressBar").style.width=pct+"%";
+        $("#downloadProgressText").textContent=active?("Processing stage: "+active.agent_id+"…"):"Processing media…";
+      }
     },d=>{
       $("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("done");$("#downloadProgressText").textContent="Ready to save ("+(d.output?.file_name||"media")+")";
       if(d.downloadPath){$("#downloadFileLink").href=(apiBase||"")+d.downloadPath;$("#downloadFileLink").hidden=false}
@@ -195,17 +208,37 @@ $("#exportSrtBtn").addEventListener("click",()=>{if(lastTranscript&&lastTranscri
 $("#exportVttBtn").addEventListener("click",()=>{if(lastTranscript&&lastTranscript.vtt)downloadTextFile("uvids-transcript.vtt",lastTranscript.vtt,"text/vtt")});
 $("#startSummaryBtn").addEventListener("click",async()=>{
   $("#startSummaryBtn").disabled=true;$("#summaryNote").textContent="Generating creator summary & hashtags…";
+  $("#visualBox").hidden=true;$("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;
+  if(lastTranscript&&lastTranscript._source==="creator_pack"){lastTranscript=null;$("#transcriptBox").hidden=true;$("#transcriptBox").textContent="";$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;$("#transcriptNote").textContent="Generate a speech-to-text transcript with SRT and VTT caption export when a transcription provider is connected.";}
   try{
     const created=await apiFetch("/api/v1/public/jobs",{method:"POST",body:JSON.stringify({task:"creator_pack",publicMedia:true,rightsConfirmed:true,url:currentUrl})});
     const handle=d=>{
       const pack=d.result&&d.result.creatorPack;
+      const t=d.result&&d.result.transcript;
+      const v=d.result&&d.result.visual;
+      if(t&&t.available){lastTranscript={...t,_source:"creator_pack"};$("#transcriptBox").textContent=t.text;$("#transcriptBox").hidden=false;$("#exportSrtBtn").disabled=!t.srt;$("#exportVttBtn").disabled=!t.vtt;$("#transcriptNote").textContent="Transcript ready ("+t.provider+").";}
       if(pack&&pack.available){
-        $("#summaryNote").textContent=pack.provider==="ai-api"?"AI summary generated via connected AI provider.":"Metadata summary only (no AI provider connected — deterministic metadata fields).";
+        const transcriptTag=pack.usedTranscript?" Transcript excerpt included.":" No transcript used in summary.";
+        const summaryPrefix=pack.provider==="ai-api"?"AI summary generated via connected AI provider.":(pack.providerConfigured?"Metadata summary only (AI provider unavailable — deterministic metadata fallback).":"Metadata summary only (no AI provider connected — deterministic metadata fields).");
+        $("#summaryNote").textContent=summaryPrefix+transcriptTag;
         $("#summaryText").textContent=pack.summary||"";$("#summaryText").hidden=!pack.summary;
         const ul=$("#summaryBullets");ul.replaceChildren();(pack.bullets||[]).forEach(b=>{const li=document.createElement("li");li.textContent=b;ul.append(li)});ul.hidden=!(pack.bullets&&pack.bullets.length);
         lastHashtags=pack.hashtags||[];const chips=$("#hashtagChips");chips.replaceChildren();lastHashtags.forEach(tag=>{const btn=document.createElement("button");btn.type="button";btn.className="hashtag-chip";btn.textContent=tag;btn.addEventListener("click",()=>{navigator.clipboard?.writeText(tag)});chips.append(btn)});
         $("#copyHashtagsBtn").disabled=!lastHashtags.length;$("#hashtagsNote").textContent=lastHashtags.length?"Click any hashtag to copy, or copy all below.":"No hashtags returned.";
       }else{$("#summaryNote").textContent=(pack&&pack.message)||("Unavailable: "+(d.job?.error_code||"ai_provider_not_configured"));}
+      if(v){
+        $("#visualBox").hidden=false;
+        if(v.available){
+          const label=v.provider==="ai-api"?"AI text-only visual brief (pixels not inspected)":(v.providerConfigured?"Deterministic metadata visual notes (AI unavailable; pixels not inspected)":"Deterministic metadata visual notes (no AI model called; pixels not inspected)");
+          const cap=v.capability?" ["+v.capability+"]":"";
+          $("#visualNote").textContent=label+cap+": "+(v.visualNotes||"");
+          if(v.altText){$("#visualAltText").textContent="Suggested alt-text: "+v.altText;$("#visualAltText").hidden=false;}else{$("#visualAltText").hidden=true;}
+          const cul=$("#visualConcepts");cul.replaceChildren();(v.concepts||[]).forEach(c=>{const li=document.createElement("li");li.textContent=c;cul.append(li)});cul.hidden=!(v.concepts&&v.concepts.length);
+        }else{
+          $("#visualNote").textContent=v.message||("Visual insights unavailable: "+(v.reason||"visual_metadata_unavailable"));
+          $("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;
+        }
+      }
     };
     await pollPublicJob(created.job.id,()=>{},handle,handle);
   }catch(err){$("#summaryNote").textContent=err.message}finally{$("#startSummaryBtn").disabled=false}

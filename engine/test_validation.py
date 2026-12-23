@@ -126,6 +126,79 @@ class ValidationTests(unittest.TestCase):
         })
         self.assertEqual(sanitized_https["thumbnail"], "https://cdn.example.com/thumb.jpg")
 
+    def test_sanitize_inspection_info_discovers_available_presets(self):
+        sd_only = engine.sanitize_inspection_info({
+            "title": "SD Clip",
+            "formats": [{"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a"}]
+        })
+        self.assertIn("Original quality", sd_only["presets"])
+        self.assertNotIn("1080p", sd_only["presets"])
+        self.assertNotIn("720p", sd_only["presets"])
+
+        hd = engine.sanitize_inspection_info({
+            "title": "HD Clip",
+            "formats": [{"format_id": "137", "ext": "mp4", "height": 1080, "vcodec": "avc1", "acodec": "none"}]
+        })
+        self.assertEqual(hd["maxHeight"], 1080)
+        self.assertIn("1080p", hd["presets"])
+        self.assertIn("720p", hd["presets"])
+
+        fb = engine.sanitize_inspection_info({
+            "title": "Facebook Video",
+            "formats": [
+                {"format_id": "sd", "ext": "mp4", "height": None, "vcodec": None, "acodec": None},
+                {"format_id": "hd", "ext": "mp4", "height": None, "vcodec": None, "acodec": None},
+            ]
+        })
+        self.assertIn("Original quality", fb["presets"])
+
+    def test_classify_ytdlp_error_maps_honest_codes(self):
+        self.assertEqual(engine.classify_ytdlp_error("ERROR: Private video. Sign in if you've been granted access", "fallback"), "private_or_login_required")
+        self.assertEqual(engine.classify_ytdlp_error("ERROR: Sign in to confirm you're not a bot", "fallback"), "bot_check_blocked")
+        self.assertEqual(engine.classify_ytdlp_error("ERROR: This video is DRM protected", "fallback"), "drm_or_paywall_blocked")
+        self.assertEqual(engine.classify_ytdlp_error("ERROR: Unsupported URL: https://example.com", "fallback"), "unsupported_url")
+
+    def test_run_ffprobe_validates_streams_and_handles_failures(self):
+        from pathlib import Path
+        import json
+        from subprocess import CompletedProcess
+
+        with patch.object(engine.shutil, "which", return_value=None):
+            res = engine.run_ffprobe(Path("dummy.mp4"))
+            self.assertEqual(res["qaStatus"], "unavailable")
+            self.assertFalse(res["qaChecked"])
+
+        valid_json = json.dumps({
+            "format": {"duration": "12.5", "format_name": "mov,mp4"},
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720},
+                {"codec_type": "audio", "codec_name": "aac"},
+            ],
+        })
+        with patch.object(engine.shutil, "which", return_value="/usr/bin/ffprobe"), \
+             patch.object(engine.subprocess, "run", return_value=CompletedProcess([], 0, valid_json, "")):
+            res = engine.run_ffprobe(Path("valid.mp4"))
+            self.assertEqual(res["qaStatus"], "passed")
+            self.assertTrue(res["qaPassed"])
+            self.assertEqual(res["videoCodec"], "h264")
+            self.assertEqual(res["audioCodec"], "aac")
+            self.assertEqual(res["width"], 1280)
+            self.assertEqual(res["height"], 720)
+            self.assertEqual(res["durationSeconds"], 12.5)
+
+        empty_streams = json.dumps({"format": {}, "streams": [{"codec_type": "data"}]})
+        with patch.object(engine.shutil, "which", return_value="/usr/bin/ffprobe"), \
+             patch.object(engine.subprocess, "run", return_value=CompletedProcess([], 0, empty_streams, "")):
+            res = engine.run_ffprobe(Path("empty.bin"))
+            self.assertEqual(res["qaStatus"], "failed")
+            self.assertEqual(res["reason"], "no_playable_streams")
+
+        with patch.object(engine.shutil, "which", return_value="/usr/bin/ffprobe"), \
+             patch.object(engine.subprocess, "run", return_value=CompletedProcess([], 1, "", "Invalid data")):
+            res = engine.run_ffprobe(Path("corrupt.mp4"))
+            self.assertEqual(res["qaStatus"], "failed")
+            self.assertEqual(res["reason"], "ffprobe_error")
+
 
 if __name__ == "__main__":
     unittest.main()

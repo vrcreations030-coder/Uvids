@@ -3,7 +3,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://cdn.simpleicons.org https://www.xiaohongshu.com https://i.ytimg.com https://i.vimeocdn.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https:; worker-src 'self'
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://cdn.simpleicons.org https://www.xiaohongshu.com https://i.ytimg.com https://yt3.ggpht.com https://i.vimeocdn.com https://i1.sndcdn.com https://*.sndcdn.com https://pbs.twimg.com https://*.cdninstagram.com https://*.fbcdn.net https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.xhscdn.com https://static-cdn.jtvnw.net https://*.redd.it https://*.dmcdn.net https://*.hdslb.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https:; worker-src 'self'
 
 /admin.html
   Cache-Control: no-store

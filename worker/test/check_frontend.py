@@ -41,11 +41,20 @@ for directive in (
     "object-src 'none'",
     "frame-ancestors 'none'",
     "worker-src 'self'",
+    "https://i1.sndcdn.com",
+    "https://*.sndcdn.com",
+    "https://pbs.twimg.com",
+    "https://*.cdninstagram.com",
+    "https://*.tiktokcdn.com",
     "/admin.html",
     "Cache-Control: no-store",
     "X-Robots-Tag: noindex, nofollow, noarchive",
 ):
     if directive not in headers:
         raise SystemExit(f"Static security headers are missing: {directive}")
+
+img_src_match = re.search(r"img-src\s+([^;]+)", headers)
+if not img_src_match or re.search(r"(?:^|\s)https:(?:\s|$)", img_src_match.group(1)):
+    raise SystemExit("CSP img-src must not allow wildcard https:")
 
 print(f"Frontend and static security-header checks passed: {total_scripts} inline script block(s) across workspace/admin, service worker syntax, and PWA manifest.")
