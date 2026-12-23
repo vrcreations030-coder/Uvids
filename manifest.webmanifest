@@ -2,12 +2,12 @@
   "id": "/",
   "name": "Uvids PRO — Media Studio",
   "short_name": "Uvids PRO",
-  "description": "A public-media workspace and creator studio by BASARI INFOTECH.",
+  "description": "A cinematic public-media workspace and creator studio by BASARI INFOTECH.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f7f4",
-  "theme_color": "#f7f7f4",
+  "background_color": "#101114",
+  "theme_color": "#101114",
   "icons": [
     {
       "src": "/favicon.svg",
