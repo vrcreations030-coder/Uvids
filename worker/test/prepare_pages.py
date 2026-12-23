@@ -10,7 +10,7 @@ import sys
 from urllib.parse import urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FILES = ("index.html", "admin.html", "favicon.svg", "manifest.webmanifest", "sw.js", "_headers", "site.css", "about.html", "platforms.html", "help.html", "contact.html", "privacy.html", "terms.html", "acceptable-use.html", "status.html")
+FILES = ("index.html", "admin.html", "favicon.svg", "manifest.webmanifest", "sw.js", "_headers", "site.css", "robots.txt", "sitemap.xml", "about.html", "platforms.html", "help.html", "contact.html", "privacy.html", "terms.html", "acceptable-use.html", "dmca.html", "cookies.html", "disclaimer.html", "status.html")
 
 
 def _is_disallowed_host(hostname: str) -> bool:

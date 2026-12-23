@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[2]
 total_scripts = 0
 for page in ("index.html", "admin.html"):
     html = (root / page).read_text(encoding="utf-8")
-    scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.DOTALL | re.IGNORECASE)
+    scripts = re.findall(r"<script(?![^>]*ld\+json)[^>]*>(.*?)</script>", html, flags=re.DOTALL | re.IGNORECASE)
     if not scripts:
         raise SystemExit(f"No inline frontend script found in {page}")
     for script in scripts:
@@ -57,3 +57,35 @@ if not img_src_match or re.search(r"(?:^|\s)https:(?:\s|$)", img_src_match.group
     raise SystemExit("CSP img-src must not allow wildcard https:")
 
 print(f"Frontend and static security-header checks passed: {total_scripts} inline script block(s) across workspace/admin, service worker syntax, and PWA manifest.")
+
+PUBLIC_PAGES = (
+    "index.html", "platforms.html", "status.html", "about.html", "help.html",
+    "contact.html", "privacy.html", "terms.html", "acceptable-use.html",
+    "dmca.html", "cookies.html", "disclaimer.html"
+)
+for page in PUBLIC_PAGES:
+    text = (root / page).read_text(encoding="utf-8")
+    if 'href="/admin' in text or "admin.html" in text:
+        raise SystemExit(f"Public page must not expose admin links: {page}")
+    if 'rel="canonical"' not in text:
+        raise SystemExit(f"Missing canonical URL in {page}")
+    if page != "index.html":
+        for script in re.findall(r"<script(?![^>]*ld\+json)[^>]*>(.*?)</script>", text, flags=re.DOTALL | re.IGNORECASE):
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+                handle.write(script)
+                handle.flush()
+                subprocess.run(["node", "--check", handle.name], check=True)
+    for ld in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, flags=re.DOTALL | re.IGNORECASE):
+        json.loads(ld)
+
+robots = (root / "robots.txt").read_text(encoding="utf-8")
+if "Disallow: /admin" not in robots or "Sitemap: https://uvids.pages.dev/sitemap.xml" not in robots:
+    raise SystemExit("robots.txt missing admin disallow or sitemap reference")
+
+sitemap = (root / "sitemap.xml").read_text(encoding="utf-8")
+if "admin" in sitemap.lower():
+    raise SystemExit("sitemap.xml must not list admin routes")
+for expected in ("https://uvids.pages.dev/", "/platforms", "/dmca", "/cookies", "/disclaimer", "/privacy", "/terms"):
+    if expected not in sitemap:
+        raise SystemExit(f"sitemap.xml missing URL: {expected}")
+print(f"SEO, legal, and public-admin-removal checks passed across {len(PUBLIC_PAGES)} public pages.")

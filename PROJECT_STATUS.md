@@ -1,56 +1,61 @@
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-22 (release/uvids-pro-p0 — P0 + P1 studio release ready for owner review)
+Last updated: 2026-12-23 (post-PR #13 stabilization, legal/trust pages, SEO, public-admin removal, and security/Cloudflare audit)
 
 ## Completed
 
-- [x] **Branch & Patch Audit**: Verified `vrcreations030-coder/Uvids` repository access; confirmed patch `03e7dd8` is not present in git history; created clean release branch `release/uvids-pro-p0` without rewriting existing production code or migrations.
-- [x] **White/Blue Studio Frontend (`index.html`, `site.css`, `_headers`)**:
-  - Restored the premium white/blue studio design while preserving the original Uvids gold/navy emblem lockup.
-  - Added automatic platform detection across 22 platforms (including YouTube, Instagram, Facebook, X/Twitter, TikTok, RedNote) with inline SVG fallbacks for link/LinkedIn icons (eliminating 404s).
-  - Built the interactive Studio Result Workspace with **Download**, **Transcript**, **Summary**, and **Hashtags** tabs, metadata preview (thumbnail, title, author, duration), rights confirmation gate, real job progress bar, `.SRT` / `.VTT` export, and one-click hashtag copying.
-  - Verified mobile-first layout (`390x844`) and desktop layout (`1280x712`) in browser QA with zero page-level horizontal overflow.
-- [x] **Public & Rate-Limited Worker API (`worker/src/index.js`, `worker/src/ai-toolkit.js`)**:
-  - Added `POST /api/v1/public/inspect` with D1/memory rate limiting, strict HTTPS/SSRF validation, isolated-engine routing when configured, and real public oEmbed (YouTube, Vimeo, SoundCloud) + direct media `HEAD` metadata fallback.
-  - Added `POST /api/v1/public/jobs`, `GET /api/v1/public/jobs/:id`, and `GET /api/v1/public/jobs/:id/download` with rights confirmation enforcement and honest unavailable states (no fake download buttons).
-  - Implemented `transcribe` (Whisper-compatible provider + SRT/VTT formatter + honest unavailable fallback) and `creator_pack` (AI chat provider + deterministic metadata-based summary/hashtags fallback).
-- [x] **Database & Migrations (`worker/migrations/0007_rednote_and_rate_limits.sql`)**:
-  - Added `rednote` (`xiaohongshu.com`, `xhslink.com`) to `platform_registry` (22 seeded platforms total) and created `rate_limits` table (19 required tables total).
-- [x] **Isolated Media Engine (`engine/server.py`)**:
-  - Added accurate MIME type mapping (`video/mp4`, `audio/mpeg`, `video/webm`, `audio/mp4`, etc.) for downloads.
-  - Added `ffmpegInstalled` check to `/health` and sanitized `author` (uploader/channel) + HTTPS `thumbnail` to `/v1/inspect`.
-- [x] **Admin Job & Error Monitoring (`admin.html`, `/api/v1/ops/jobs`, `/api/v1/ops/errors`)**:
-  - Added protected recent jobs list and error logs viewer (failed jobs, security policy vetoes, provider health errors).
+- [x] **Approved Obsidian Studio UI (`index.html`, `site.css`, `assets/uvids-mark.svg`, `favicon.svg`)**:
+  - Live on `https://uvids.pages.dev/` (PR #13 merged as `0778bec`, Cloudflare Pages deployment `d7e60e16-a749-4bd7-b5f9-b646acab9678`).
+  - Locked palette (`#101114` Obsidian Black, `#C65A25` Burnt Orange, `#F2A93B` Amber, `#F5F2EC` Warm White, `#25262A` Muted Graphite), **Manrope + DM Sans** typography, and **Concept 03 · Split Link-Play** pure SVG identity preserved intact.
+- [x] **Public Admin Link Removal (Security & Privacy)**:
+  - Removed all public Admin links, buttons, sidebar cards, footer links, and mobile nav entries from all 12 public HTML pages (`index.html` + 11 supporting pages).
+  - Preserved `admin.html` itself, `_headers` `Cache-Control: no-store` / `X-Robots-Tag: noindex, nofollow, noarchive`, `sw.js` `/admin*` exclusion, and Cloudflare Zero Trust Access protection (`cool-lake-62ba.cloudflareaccess.com`, App ID `dbd3b1b7-9c04-41e9-b56a-fca05659e473`, verified HTTP `302` redirect).
+  - Added `Disallow: /admin` and `Disallow: /admin.html` to `robots.txt` and excluded admin routes from `sitemap.xml`.
+- [x] **Frontend Functional Fixes & Performance (`index.html`, `sw.js`, `_headers`)**:
+  - Kept `#mediaUrl` and `#topSearchUrl` mirrored bidirectionally without recursive events and cleared `currentUrl` when the input is emptied.
+  - Added `15s` request timeout (`AbortSignal.timeout`) to `apiFetch`, `10s` timeout to `/api/v1/health`, and up to 3 transient retry attempts in `pollPublicJob`.
+  - Guarded `#startTranscriptBtn` and `#startSummaryBtn` when no URL is inspected.
+  - Added clipboard error handling and `Copied!` feedback to individual hashtag chips and `Copy all hashtags`.
+  - Updated `sw.js` (`uvids-shell-v4`) to pre-cache clean canonical `200` URLs (avoiding Cloudflare Pages `308` redirect cache issues) with `Promise.allSettled` and `/admin*` exclusion.
+  - Added `loading="lazy" decoding="async"` to the 22 below-the-fold platform icons, removed unused `https://www.xiaohongshu.com` from CSP `img-src`, and added static cache headers in `_headers`.
+- [x] **Legal & Trust Pages (12 total public pages)**:
+  - Audited existing pages (`about.html`, `contact.html`, `help.html`, `platforms.html`, `status.html`, `privacy.html`, `terms.html`, `acceptable-use.html`).
+  - Added missing pages: `dmca.html` (Copyright & DMCA Policy), `cookies.html` (Cookie & Local Storage Policy), and `disclaimer.html` (Disclaimer).
+  - Standardized contact email to `uvids.support@gmail.com`; removed any unverified legal/compliance claims.
+  - Fixed mobile drawer backdrop class mismatch (`show` → `open`) across all 11 supporting pages.
+- [x] **Google SEO & Social Metadata**:
+  - Added `robots.txt` and `sitemap.xml` (12 clean canonical URLs) and included them + new legal pages in `worker/test/prepare_pages.py`.
+  - Generated brand OG preview image `assets/uvids-og.png` (`1200×630`).
+  - Added unique `<title>`, `<meta name="description">`, `<link rel="canonical">`, `<meta name="robots" content="index, follow">`, Open Graph tags, Twitter Card tags, and truthful Schema.org JSON-LD (`Organization`, `WebApplication`, `FAQPage`, `CollectionPage`, `AboutPage`, `ContactPage`, `WebPage`) with zero fake reviews/ratings.
+  - Converted internal links to clean canonical paths (`/platforms`, `/status`, `/about`, `/help`, `/contact`, `/privacy`, `/terms`, `/acceptable-use`, `/dmca`, `/cookies`, `/disclaimer`) to eliminate Cloudflare Pages `308` redirect hops.
+- [x] **Live Production Verification (`https://uvids-pro-api.vrcreations030.workers.dev`)**:
+  - `/api/v1/health`: HTTP `200` (`status: "ok"`, `databaseConfigured: true`, `queueConfigured: true`, `accessAuthConfigured: true`, `storageConfigured: false`, `engineConfigured: false`, `mediaExecutionEnabled: false`).
+  - `POST /api/v1/public/inspect` (`Origin: https://uvids.pages.dev`):
+    - **YouTube**: HTTP `200`, `inspected: true`, `metadataSource: "oembed"` (title, author, thumbnail).
+    - **Vimeo**: HTTP `200`, `inspected: true`, `metadataSource: "oembed"` (title, author, thumbnail, `durationSeconds: 62`).
+    - **SoundCloud**: HTTP `200`, `inspected: true`, `metadataSource: "oembed"` (title, author, thumbnail).
+    - **Instagram / Facebook / X / RedNote**: HTTP `200`, `inspected: false`, `reason: "metadata_provider_not_connected"` (honest fallback, zero fake extraction).
 
-## In progress
+## Production Infrastructure (Verified via Cloudflare API)
 
-- [ ] Owner review and approval of PR from `release/uvids-pro-p0` into `main`.
+- **Account**: `c5cbf1dcd737621f61a62155d4afdf0b` (`vrcreations030@gmail.com`)
+- **Pages Project**: `uvids` (`https://uvids.pages.dev/`), GitHub auto-deploy from `main`, build command `python3 worker/test/prepare_pages.py dist` → `dist`, env var `UVIDS_API_BASE` configured (production & preview).
+- **Worker API**: `uvids-pro-api` (`https://uvids-pro-api.vrcreations030.workers.dev`), bindings: `DB`, `MEDIA_JOBS_QUEUE`, `APP_ORIGIN`, `MAX_MEDIA_OUTPUT_BYTES`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_ALLOWED_EMAILS`.
+- **D1 Database**: `uvids-pro` (`e0cbe132-77ab-4573-8e7d-563b91cfce06`).
+- **Queues**: `uvids-media-jobs` (`2656986afe424ff2a766ac57bc4cf0a9`, 1 consumer), `uvids-media-dlq` (`a83a100c05194145a438c1ee7988c2cd`).
+- **Zero Trust Access**: `Uvids PRO Admin` (`dbd3b1b7-9c04-41e9-b56a-fca05659e473`) protecting `/admin` and `/admin.html` on production & preview subdomains.
 
-## Blocked (Infrastructure / External)
+## Cloudflare Connection Diagnosis
 
-- **GitHub Push 403**: `git push -u origin release/uvids-pro-p0` returns HTTP 403 (`Permission to vrcreations030-coder/Uvids.git denied`) because the VM's scoped GitHub token lacks write scope on this unattached repository. Verified `uvids-pro-p0.patch` and `uvids-pro-p0.bundle` artifacts have been generated for immediate owner push.
-- **Cloudflare Resources**: D1 database (`YOUR_REAL_D1_DATABASE_ID` in `worker/wrangler.toml`), R2 bucket (`uvids-private-media`), Queues (`uvids-media-jobs`, `uvids-media-dlq`), and Worker secrets (`ADMIN_API_TOKEN`, `APP_ORIGIN`) are not yet provisioned in Cloudflare. See `docs/INFRASTRUCTURE_CHECKLIST.md`.
-- **Isolated Media Engine Host**: `MEDIA_ENGINE_URL` and `MEDIA_ENGINE_TOKEN` are not yet hosted/connected with an outbound egress firewall. Until hosted, real video/audio file downloads from YouTube/Instagram/Facebook/X/RedNote remain disabled and fail closed.
-- **AI Provider Keys**: `AI_API_BASE` and `AI_API_KEY` (for Whisper transcription & LLM summarization) are not configured; transcription reports an honest unavailable message and creator pack explicitly labels its output as metadata-derived (not AI).
+- **Current state**: Connected & working via Antigravity's Cloudflare OAuth integration (`GET /user` returns `vrcreations030@gmail.com`, `suspended: false`).
+- **Why `/user/tokens/verify` returns HTTP `401` (`code: 1000`)**: Expected behavior — Antigravity supplies an **OAuth session credential**, not a manual Cloudflare User API Token, so Cloudflare's API-token verification endpoint rejects it even while authorized endpoints (`/user`, `/accounts`, `/pages`, `/workers`, `/d1`, `/queues`, `/access`) succeed.
+- **Scope limitation**: `GET /accounts/.../subscriptions` returns HTTP `403` (`code: 10000`) because the OAuth grant lacks `billing:read` / `billing:write` scopes.
+- **Account security recommendation**: `two_factor_authentication_enabled` is currently `false` on the Cloudflare account; enabling 2FA in the Cloudflare Dashboard is strongly recommended.
+- **Why sessions may appear to expire**: OAuth access tokens are short-lived and refreshed by the plugin host; if an expired session causes `401` errors, reconnect through the Antigravity Plugins UI rather than pasting raw API tokens into chat or code.
 
-## Pending
+## Remaining External Blockers
 
-- [ ] Push `release/uvids-pro-p0` (or apply `uvids-pro-p0.patch` / `uvids-pro-p0.bundle`) and merge PR into `main` with owner approval.
-- [ ] Run GitHub Actions `Deploy Uvids Worker` and `Deploy Uvids Static Studio` after owner provisions Cloudflare resources.
-- [ ] Protect `/admin.html` with Cloudflare Access in production.
-
-## Last checkpoint
-
-- **Date**: 2026-12-22
-- **Branch**: `release/uvids-pro-p0`
-- **Next task**: Owner push/PR merge and Cloudflare D1/R2/Queue provisioning (`docs/INFRASTRUCTURE_CHECKLIST.md`).
-
-## Test results
-
-- **Worker unit tests (`node --test worker/test/*.test.js`)**: 65/65 passed (includes all 22 platform URL detection cases).
-- **Worker syntax (`node --check`)**: Passed (`src/index.js`, `src/ai-toolkit.js`).
-- **D1 Migrations (`worker/test/check_migrations.py`)**: Passed (19 required tables, 22 seeded platforms).
-- **Wrangler & Deployment Preflight (`check_wrangler_config.py`, `deployment_preflight.py --self-test`, `check_deploy_workflow.py`, `check_pages_deploy_workflow.py`)**: All passed.
-- **Frontend & Static Security (`check_frontend.py`, `prepare_pages.py --self-test`)**: Passed.
-- **Isolated Engine (`python3 -m unittest discover -s engine -p 'test_*.py' -v`)**: 20/20 passed.
-- **Local API + Browser QA**: Verified `POST /api/v1/public/inspect` (200 OK, real YouTube oEmbed metadata), `POST /api/v1/public/jobs` (201 Created, `creator_pack`), `GET /api/v1/public/jobs/:id` (200 OK, `succeeded`), and desktop (`1280x712`) + mobile (`390x844`) responsive rendering.
+1. **R2 Storage (`uvids-private-media`)**: Cloudflare API returns HTTP `403` (`code: 10042` — `Please enable R2 through the Cloudflare Dashboard.`). Requires owner activation in the Cloudflare Dashboard before adding the `MEDIA_BUCKET` binding.
+2. **External Media Engine**: `MEDIA_ENGINE_URL` and `MEDIA_ENGINE_TOKEN` are not yet hosted. Real video/audio downloads and extraction across YouTube, Instagram, Facebook, X, RedNote, etc. remain disabled and fail closed.
+3. **AI Provider Credentials**: `AI_API_BASE` and `AI_API_KEY` are not yet configured. Transcription reports honest unavailability; summaries/hashtags use deterministic metadata-based fallback.
+4. **Cloudflare 2FA**: Account-level 2FA is currently disabled (`false`).

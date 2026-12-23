@@ -211,7 +211,9 @@ img, svg { max-width: 100%; display: block; }
 .side-admin-btn:hover { filter: brightness(1.06); }
 
 .side-brand-foot {
-  padding: 6px 6px 2px;
+  margin-top: auto;
+  padding: 14px 6px 2px;
+  border-top: 1px solid var(--line);
   font-size: 10px;
   line-height: 1.55;
   color: var(--muted);
