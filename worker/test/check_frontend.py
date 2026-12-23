@@ -46,9 +46,8 @@ for directive in (
     "https://pbs.twimg.com",
     "https://*.cdninstagram.com",
     "https://*.tiktokcdn.com",
-    "/admin.html",
-    "Cache-Control: no-store",
-    "X-Robots-Tag: noindex, nofollow, noarchive",
+    "/admin\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow, noarchive",
+    "/admin.html\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow, noarchive",
 ):
     if directive not in headers:
         raise SystemExit(f"Static security headers are missing: {directive}")

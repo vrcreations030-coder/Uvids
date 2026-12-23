@@ -354,5 +354,28 @@ test("Secretary webhook failure logs report.alert_failed without failing cron", 
   }
 });
 
-
+test("hourly scheduler runs operational retention cleanup for terminal old jobs and logs", async () => {
+  const executed = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        sql, args: [],
+        bind(...a) { this.args = a; return this; },
+        async all() { return { results: [] }; },
+        async first() { return { total: 0 }; },
+        async run() { executed.push({ sql, args: this.args }); return { meta: { changes: 2 } }; }
+      };
+    },
+    async batch(stmts) { for (const s of stmts) await s.run(); }
+  };
+  const nowMs = Date.UTC(2026, 11, 23, 6, 0, 0);
+  const res = await worker.scheduled({ cron: "0 * * * *", scheduledTime: nowMs }, { DB }, { waitUntil: p => p });
+  assert.equal(res[5].value.jobsDeleted, 2);
+  assert.equal(res[5].value.logsDeleted, 8);
+  assert.ok(executed.some(e => e.sql.includes("DELETE FROM media_jobs") && e.sql.includes("state IN ('succeeded','failed','cancelled')") && e.sql.includes("NOT EXISTS")));
+  assert.ok(executed.some(e => e.sql.includes("DELETE FROM audit_logs")));
+  assert.ok(executed.some(e => e.sql.includes("DELETE FROM provider_health_logs")));
+  assert.ok(executed.some(e => e.sql.includes("DELETE FROM storage_retention_records")));
+  assert.ok(executed.some(e => e.sql.includes("DELETE FROM hourly_reports")));
+});
 

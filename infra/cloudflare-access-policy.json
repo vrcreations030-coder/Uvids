@@ -1,0 +1,33 @@
+{
+  "description": "Declarative Cloudflare Zero Trust Access application template for Uvids PRO Admin. Replace <OWNER_EMAIL> before applying.",
+  "accountId": "c5cbf1dcd737621f61a62155d4afdf0b",
+  "application": {
+    "name": "Uvids PRO Admin",
+    "type": "self_hosted",
+    "session_duration": "12h",
+    "auto_redirect_to_identity": false,
+    "app_launcher_visible": false,
+    "self_hosted_domains": [
+      "uvids.pages.dev/admin",
+      "uvids.pages.dev/admin.html",
+      "*.uvids.pages.dev/admin",
+      "*.uvids.pages.dev/admin.html"
+    ]
+  },
+  "policy": {
+    "name": "Owner Only",
+    "decision": "allow",
+    "include": [
+      {
+        "email": {
+          "email": "<CONFIRM_OWNER_EMAIL>"
+        }
+      }
+    ]
+  },
+  "workerVerificationEnv": {
+    "CF_ACCESS_TEAM_DOMAIN": "<YOUR_TEAM>.cloudflareaccess.com",
+    "CF_ACCESS_AUD": "<ACCESS_APPLICATION_AUD_TAG>",
+    "CF_ACCESS_ALLOWED_EMAILS": "<CONFIRM_OWNER_EMAIL>"
+  }
+}
