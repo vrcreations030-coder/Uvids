@@ -260,6 +260,7 @@ test("Secretary hourly report sends bounded webhook alert on anomalies and skips
           return { results: [] };
         },
         async first() {
+          if (sql.includes("FROM media_jobs WHERE state = 'failed'")) return { total: 2 };
           if (sql.includes("job.stale_recovered")) return { total: 1 };
           if (sql.includes("quality-assurance")) return { total: 1 };
           return { total: 0 };
@@ -324,7 +325,10 @@ test("Secretary webhook failure logs report.alert_failed without failing cron", 
           if (sql.includes("FROM media_jobs GROUP BY state")) return { results: [{ state: "failed", total: 1 }] };
           return { results: [] };
         },
-        async first() { return { total: 0 }; },
+        async first() {
+          if (sql.includes("FROM media_jobs WHERE state = 'failed'")) return { total: 1 };
+          return { total: 0 };
+        },
         async run() {
           if (sql.includes("INSERT INTO audit_logs")) audits.push(sql);
           return { meta: { changes: 1 } };

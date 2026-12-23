@@ -199,6 +199,54 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(res["qaStatus"], "failed")
             self.assertEqual(res["reason"], "ffprobe_error")
 
+        attached_pic_only = json.dumps({
+            "format": {"duration": "3.0"},
+            "streams": [{"codec_type": "video", "codec_name": "mjpeg", "disposition": {"attached_pic": 1}}],
+        })
+        with patch.object(engine.shutil, "which", return_value="/usr/bin/ffprobe"), \
+             patch.object(engine.subprocess, "run", return_value=CompletedProcess([], 0, attached_pic_only, "")):
+            res = engine.run_ffprobe(Path("cover.mp3"))
+            self.assertEqual(res["qaStatus"], "failed")
+            self.assertEqual(res["reason"], "no_playable_streams")
+
+        zero_duration = json.dumps({
+            "format": {"duration": "0.0"},
+            "streams": [{"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360}],
+        })
+        with patch.object(engine.shutil, "which", return_value="/usr/bin/ffprobe"), \
+             patch.object(engine.subprocess, "run", return_value=CompletedProcess([], 0, zero_duration, "")):
+            res = engine.run_ffprobe(Path("zero.mp4"))
+            self.assertEqual(res["qaStatus"], "failed")
+            self.assertEqual(res["reason"], "invalid_duration")
+
+        video_only = json.dumps({
+            "format": {"duration": "5.0"},
+            "streams": [{"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360}],
+        })
+        with patch.object(engine.shutil, "which", return_value="/usr/bin/ffprobe"), \
+             patch.object(engine.subprocess, "run", return_value=CompletedProcess([], 0, video_only, "")):
+            res = engine.run_ffprobe(Path("video.mp4"), expected_format="Audio · MP3")
+            self.assertEqual(res["qaStatus"], "failed")
+            self.assertEqual(res["reason"], "missing_audio_stream")
+
+    def test_build_qa_summary_header_always_valid_json(self):
+        import json
+        long_qa = {
+            "qaStatus": "passed",
+            "streamCount": 2,
+            "videoCodec": "h" * 200,
+            "audioCodec": "a" * 200,
+            "width": 1280,
+            "height": 720,
+            "durationSeconds": 10.5,
+            "formatName": "f" * 200,
+        }
+        header = engine.build_qa_summary_header(long_qa)
+        self.assertLessEqual(len(header), 512)
+        parsed = json.loads(header)
+        self.assertEqual(parsed["qaStatus"], "passed")
+        self.assertEqual(parsed["streamCount"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

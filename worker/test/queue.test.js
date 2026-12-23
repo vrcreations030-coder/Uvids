@@ -185,9 +185,9 @@ function makeEligibleDownloadDb(job, tasks, existingOutput = null) {
             return t ? { id: t.id, state: t.state } : null;
           }
           if (sql.includes("FROM media_outputs WHERE job_id = ?")) return currentOutput;
-          if (sql.includes("SELECT COALESCE(MAX(attempt_count), 0) AS max_attempts FROM agent_tasks")) {
+          if (sql.includes("AS max_attempts") && sql.includes("FROM agent_tasks")) {
             const max = [...tasks.values()].reduce((m, t) => Math.max(m, t.attempt_count || 0), 0);
-            return { max_attempts: max };
+            return { max_attempts: max, outbox_attempts: 0 };
           }
           return null;
         },

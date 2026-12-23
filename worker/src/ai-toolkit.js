@@ -128,9 +128,7 @@ export async function fetchPublicMetadataFallback(targetUrl, platformId, fetchIm
     const data = JSON.parse(text);
     const title = typeof data.title === "string" ? data.title.slice(0, 500) : null;
     const author = typeof data.author_name === "string" ? data.author_name.slice(0, 160) : null;
-    const thumbnail = typeof data.thumbnail_url === "string" && data.thumbnail_url.startsWith("https://")
-      ? data.thumbnail_url.slice(0, 1024)
-      : null;
+    const thumbnail = sanitizeHttpsPublicUrl(data.thumbnail_url, 1024);
     if (!title) {
       return { available: false, reason: "oembed_empty_metadata" };
     }
@@ -204,8 +202,45 @@ export function sanitizeHttpsPublicUrl(value, maxLen = 1024) {
   }
 }
 
+function sanitizeAiBaseUrl(value) {
+  const safe = sanitizeHttpsPublicUrl(value, 512);
+  return safe ? safe.replace(/\/+$/, "") : "";
+}
+
+function extractFirstJsonObject(content) {
+  const text = typeof content === "string" ? content : "";
+  for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) {
+          try {
+            const parsed = JSON.parse(text.slice(start, i + 1));
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+          } catch {
+            break;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export async function runCreatorPack(env, { url, platformId, metadata, transcriptText = "" }, fetchImpl = fetch) {
-  const aiBase = typeof env?.AI_API_BASE === "string" ? env.AI_API_BASE.replace(/\/$/, "") : "";
+  const aiBase = sanitizeAiBaseUrl(env?.AI_API_BASE);
   const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY : "";
   const aiConfigured = Boolean(aiBase && aiKey);
   const model = typeof env?.AI_MODEL === "string" && env.AI_MODEL ? env.AI_MODEL : "gpt-4o-mini";
@@ -241,29 +276,25 @@ export async function runCreatorPack(env, { url, platformId, metadata, transcrip
       });
       if (resp.ok) {
         const json = await resp.json();
-        const content = json?.choices?.[0]?.message?.content || "";
-        const match = content.match(/\{[\s\S]*\}/);
-        if (match) {
-          const parsed = JSON.parse(match[0]);
-          if (typeof parsed.summary === "string" && Array.isArray(parsed.hashtags)) {
-            return {
-              available: true,
-              provider: "ai-api",
-              providerConfigured: true,
-              usedTranscript: hasTranscript,
-              summary: parsed.summary.slice(0, 1200),
-              bullets: Array.isArray(parsed.bullets)
-                ? parsed.bullets.filter((b) => typeof b === "string" && b.trim()).slice(0, 6).map((b) => b.trim().slice(0, 240))
-                : [],
-              hashtags: parsed.hashtags
-                .filter((h) => typeof h === "string" && h.trim())
-                .slice(0, 12)
-                .map((h) => {
-                  const tag = h.trim().slice(0, 60);
-                  return tag.startsWith("#") ? tag : "#" + tag;
-                })
-            };
-          }
+        const parsed = extractFirstJsonObject(json?.choices?.[0]?.message?.content || "");
+        if (parsed && typeof parsed.summary === "string" && Array.isArray(parsed.hashtags)) {
+          return {
+            available: true,
+            provider: "ai-api",
+            providerConfigured: true,
+            usedTranscript: hasTranscript,
+            summary: parsed.summary.slice(0, 1200),
+            bullets: Array.isArray(parsed.bullets)
+              ? parsed.bullets.filter((b) => typeof b === "string" && b.trim()).slice(0, 6).map((b) => b.trim().slice(0, 240))
+              : [],
+            hashtags: parsed.hashtags
+              .filter((h) => typeof h === "string" && h.trim())
+              .slice(0, 12)
+              .map((h) => {
+                const tag = h.trim().slice(0, 60);
+                return tag.startsWith("#") ? tag : "#" + tag;
+              })
+          };
         }
       }
     } catch {
@@ -308,7 +339,7 @@ export async function runCreatorPack(env, { url, platformId, metadata, transcrip
 }
 
 export async function runTranscription(env, { audioBytes = null, audioMime = "audio/mpeg" }, fetchImpl = fetch) {
-  const aiBase = typeof env?.AI_API_BASE === "string" ? env.AI_API_BASE.replace(/\/$/, "") : "";
+  const aiBase = sanitizeAiBaseUrl(env?.AI_API_BASE);
   const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY : "";
 
   if (!aiBase || !aiKey) {
@@ -395,7 +426,7 @@ export async function runTranscription(env, { audioBytes = null, audioMime = "au
 
 export async function runVisualIntelligence(env, { url, platformId, metadata, creatorPack = null }, fetchImpl = fetch) {
   const thumbnailUrl = sanitizeHttpsPublicUrl(metadata?.thumbnail, 1024);
-  const aiBase = typeof env?.AI_API_BASE === "string" ? env.AI_API_BASE.replace(/\/$/, "") : "";
+  const aiBase = sanitizeAiBaseUrl(env?.AI_API_BASE);
   const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY : "";
   const aiConfigured = Boolean(aiBase && aiKey);
   const model = typeof env?.AI_MODEL === "string" && env.AI_MODEL ? env.AI_MODEL : "gpt-4o-mini";
@@ -429,28 +460,25 @@ export async function runVisualIntelligence(env, { url, platformId, metadata, cr
       });
       if (resp.ok) {
         const json = await resp.json();
-        const content = json?.choices?.[0]?.message?.content || "";
-        const match = content.match(/\{[\s\S]*\}/);
-        if (match) {
-          const parsed = JSON.parse(match[0]);
-          const concepts = Array.isArray(parsed.concepts)
-            ? parsed.concepts.filter((c) => typeof c === "string" && c.trim().length > 0).slice(0, 4).map((c) => c.trim().slice(0, 200))
-            : [];
-          if (typeof parsed.altText === "string" && parsed.altText.trim() && Array.isArray(parsed.concepts)) {
-            return {
-              available: true,
-              provider: "ai-api",
-              providerConfigured: true,
-              capability: "ai-text-visual-brief",
-              pixelsInspected: false,
-              thumbnailUrl,
-              altText: parsed.altText.trim().slice(0, 300),
-              concepts,
-              visualNotes: typeof parsed.visualNotes === "string" && parsed.visualNotes.trim()
-                ? `${parsed.visualNotes.trim().slice(0, 400)} (text-only brief; thumbnail pixels were not inspected)`
-                : "Text-only AI visual brief generated from metadata/summary (thumbnail pixels were not inspected)."
-            };
-          }
+        const parsed = extractFirstJsonObject(json?.choices?.[0]?.message?.content || "");
+        if (parsed && typeof parsed.altText === "string" && parsed.altText.trim() && Array.isArray(parsed.concepts)) {
+          const concepts = parsed.concepts
+            .filter((c) => typeof c === "string" && c.trim().length > 0)
+            .slice(0, 4)
+            .map((c) => c.trim().slice(0, 200));
+          return {
+            available: true,
+            provider: "ai-api",
+            providerConfigured: true,
+            capability: "ai-text-visual-brief",
+            pixelsInspected: false,
+            thumbnailUrl,
+            altText: parsed.altText.trim().slice(0, 300),
+            concepts,
+            visualNotes: typeof parsed.visualNotes === "string" && parsed.visualNotes.trim()
+              ? `${parsed.visualNotes.trim().slice(0, 400)} (text-only brief; thumbnail pixels were not inspected)`
+              : "Text-only AI visual brief generated from metadata/summary (thumbnail pixels were not inspected)."
+          };
         }
       }
     } catch {

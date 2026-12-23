@@ -208,14 +208,15 @@ async function writeHourlyReport(env, scheduledTime) {
   const periodStart = start.toISOString();
   const periodEnd = end.toISOString();
   const generatedAt = new Date().toISOString();
-  const [jobs, tasks, providers, security, agentBreakdown, recoveryRow, qaFailRow, readiness] = await Promise.all([
+  const [jobs, tasks, providers, security, agentBreakdown, failedJobsRow, recoveryRow, qaFailRow, readiness] = await Promise.all([
     env.DB.prepare("SELECT state, COUNT(*) AS total FROM media_jobs GROUP BY state").all(),
     env.DB.prepare("SELECT state, COUNT(*) AS total FROM agent_tasks GROUP BY state").all(),
     env.DB.prepare("SELECT status, COUNT(*) AS total FROM provider_registry GROUP BY status").all(),
-    env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE created_at >= ? AND created_at < ? GROUP BY severity").bind(periodStart, periodEnd).all(),
+    env.DB.prepare("SELECT severity, COUNT(*) AS total FROM security_events WHERE datetime(created_at) >= datetime(?) AND datetime(created_at) < datetime(?) GROUP BY severity").bind(periodStart, periodEnd).all(),
     env.DB.prepare("SELECT agent_id, state, COUNT(*) AS total FROM agent_tasks GROUP BY agent_id, state").all(),
-    env.DB.prepare("SELECT COUNT(*) AS total FROM audit_logs WHERE event_type IN ('job.stale_recovered','job.stale_failed') AND created_at >= ? AND created_at < ?").bind(periodStart, periodEnd).first().catch(() => null),
-    env.DB.prepare("SELECT COUNT(*) AS total FROM agent_tasks WHERE agent_id = 'quality-assurance' AND state = 'failed'").first().catch(() => null),
+    env.DB.prepare("SELECT COUNT(*) AS total FROM media_jobs WHERE state = 'failed' AND datetime(updated_at) >= datetime(?) AND datetime(updated_at) < datetime(?)").bind(periodStart, periodEnd).first().catch(() => null),
+    env.DB.prepare("SELECT COUNT(*) AS total FROM audit_logs WHERE event_type IN ('job.stale_recovered','job.stale_failed') AND datetime(created_at) >= datetime(?) AND datetime(created_at) < datetime(?)").bind(periodStart, periodEnd).first().catch(() => null),
+    env.DB.prepare("SELECT COUNT(*) AS total FROM agent_tasks WHERE agent_id = 'quality-assurance' AND state = 'failed' AND datetime(updated_at) >= datetime(?) AND datetime(updated_at) < datetime(?)").bind(periodStart, periodEnd).first().catch(() => null),
     getMediaReadiness(env)
   ]);
   const agentRows = agentBreakdown.results || [];
@@ -227,7 +228,9 @@ async function writeHourlyReport(env, scheduledTime) {
     operational: Boolean(operationalMap[id])
   }));
   const agentsOperational = agents.filter(a => a.operational).length;
-  const failedJobs = (jobs.results || []).filter(r => r.state === "failed").reduce((s, r) => s + Number(r.total || 0), 0);
+  const failedJobs = failedJobsRow && Number.isFinite(Number(failedJobsRow.total))
+    ? Number(failedJobsRow.total)
+    : (jobs.results || []).filter(r => r.state === "failed").reduce((s, r) => s + Number(r.total || 0), 0);
   const securityEventsCount = (security.results || []).reduce((s, r) => s + Number(r.total || 0), 0);
   const unhealthyProviders = (providers.results || []).filter(r => r.status && r.status !== "healthy").reduce((s, r) => s + Number(r.total || 0), 0);
   const staleJobsRecovered = Number(recoveryRow && recoveryRow.total) || 0;
@@ -550,7 +553,8 @@ async function processMediaJob(jobId, env, options = {}) {
 
   if (job.task_type === "transcribe") {
     await setAgentTaskState(env, jobId, "transcript-ai", "running");
-    const { audioBytes, audioMime } = await extractEngineAudioForTranscription(env, request.url, platform, 120000);
+    const audioTimeoutMs = options.inline ? 45000 : 120000;
+    const { audioBytes, audioMime } = await extractEngineAudioForTranscription(env, request.url, platform, audioTimeoutMs);
     const transcript = await runTranscription(env, { audioBytes, audioMime });
     await env.DB.prepare("INSERT OR REPLACE INTO media_job_results (id, job_id, result_json, created_at) VALUES (?, ?, ?, ?)")
       .bind(crypto.randomUUID(), jobId, JSON.stringify({ transcript }), new Date().toISOString()).run();
@@ -614,13 +618,15 @@ async function processMediaJob(jobId, env, options = {}) {
     await setAgentTaskState(env, jobId, "media-extraction", "running");
   }
   let pendingObjectKey = null;
+  const rawEngineTimeout = Number(env.ENGINE_REQUEST_TIMEOUT_MS || 120000);
+  const engineTimeoutMs = Number.isFinite(rawEngineTimeout) ? Math.min(300000, Math.max(5000, Math.round(rawEngineTimeout))) : 120000;
   try {
     const endpoint = job.task_type === "inspect" ? "/v1/inspect" : "/v1/download";
     const upstream = await fetch(new URL(endpoint, engineUrl), {
       method: "POST",
       headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json", "Accept": job.task_type === "inspect" ? "application/json" : "application/octet-stream" },
       body: JSON.stringify(job.task_type === "inspect" ? { url: request.url } : { url: request.url, rightsConfirmed: request.rightsConfirmed, format }),
-      signal: AbortSignal.timeout(900000)
+      signal: AbortSignal.timeout(engineTimeoutMs)
     });
     if (!upstream.ok) {
       const detail = await upstream.text().catch(() => "");
@@ -699,9 +705,9 @@ async function processMediaJob(jobId, env, options = {}) {
       }
       const createdAt = new Date();
       const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
-      pendingObjectKey = null;
       await env.DB.prepare("INSERT INTO media_outputs (id, job_id, object_key, file_name, content_type, size_bytes, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(crypto.randomUUID(), jobId, objectKey, fileName, contentType, stored.size, expiresAt, createdAt.toISOString()).run();
+      pendingObjectKey = null;
       await env.DB.prepare("INSERT OR REPLACE INTO media_job_results (id, job_id, result_json, created_at) VALUES (?, ?, ?, ?)")
         .bind(crypto.randomUUID(), jobId, JSON.stringify({
           qa: {
@@ -886,9 +892,13 @@ export default {
         message.ack();
       } catch (error) {
         if (error instanceof RetryableEngineError && env.DB) {
-          const attemptRow = await env.DB.prepare("SELECT COALESCE(MAX(attempt_count), 0) AS max_attempts FROM agent_tasks WHERE job_id = ?")
-            .bind(jobId).first().catch(() => null);
-          const attempts = Math.max(Number(attemptRow && attemptRow.max_attempts) || 0, Number(message.attempts) || 1);
+          const attemptRow = await env.DB.prepare("SELECT COALESCE(MAX(t.attempt_count), 0) AS max_attempts, COALESCE((SELECT o.attempt_count FROM job_dispatch_outbox o WHERE o.job_id = ?), 0) AS outbox_attempts FROM agent_tasks t WHERE t.job_id = ?")
+            .bind(jobId, jobId).first().catch(() => null);
+          const attempts = Math.max(
+            Number(attemptRow && attemptRow.max_attempts) || 0,
+            Number(attemptRow && attemptRow.outbox_attempts) || 0,
+            Number(message.attempts) || 1
+          );
           if (attempts < 3) {
             const now = new Date().toISOString();
             await env.DB.batch([
@@ -938,7 +948,9 @@ export default {
     const isProtectedJobDownload = Boolean(downloadPath) && request.method === "GET";
     if (protectedPaths.includes(path) || isProtectedJobRead || isProtectedJobCancel || isProtectedJobDownload) {
       const expected = env.ADMIN_API_TOKEN;
-      const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const authHeader = request.headers.get("Authorization") || "";
+      const match = authHeader.match(/^Bearer\s+(.+)$/i);
+      const supplied = match ? match[1] : "";
       if (!expected || !secureEqual(supplied, expected)) return unauthorized();
     }
 
@@ -1044,7 +1056,7 @@ export default {
       if (!platform) return json({ error: "platform_not_catalogued" }, 422, headers);
       const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
       if (!engineUrl) return json({ error: "invalid_engine_configuration" }, 503, headers);
-      const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND datetime(h.checked_at) >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id WHERE c.platform_id = ? AND c.operation = 'inspect' AND c.access_mode = 'public_page' AND c.format = 'metadata'")
+      const result = await env.DB.prepare("SELECT p.id AS provider_id, p.display_name, p.adapter_key, p.status AS provider_status, p.terms_reviewed_at, c.platform_id, c.operation, c.access_mode, c.format, c.status AS capability_status, c.verified_at, (SELECT AVG(latency_ms) FROM provider_health_logs h WHERE h.provider_id = p.id AND datetime(h.checked_at) >= datetime('now', '-1 day')) AS latency_ms FROM provider_registry p JOIN provider_capabilities c ON c.provider_id = p.id JOIN platform_capabilities pc ON pc.platform_id = c.platform_id AND pc.operation = c.operation AND pc.access_mode = c.access_mode AND pc.format = c.format AND pc.status = 'eligible' AND pc.verified_at IS NOT NULL WHERE c.platform_id = ? AND c.operation = 'inspect' AND c.access_mode = 'public_page' AND c.format = 'metadata'")
         .bind(platform.id).all();
       const rows = result.results || [];
       const routeChoice = selectEligibleProviders({
@@ -1384,7 +1396,7 @@ export default {
         return json({ error: "url_rejected" }, 400, headers);
       }
       const platform = platformFor(target.hostname);
-      if (!platform && body.task === "download") return json({ error: "platform_not_catalogued" }, 422, headers);
+      if (!platform) return json({ error: "platform_not_catalogued" }, 422, headers);
       const format = body.format || "Original quality";
       if (body.task === "download" && !["Original quality", "1080p", "720p", "Audio · MP3"].includes(format)) {
         return json({ error: "unsupported_format" }, 400, headers);
@@ -1413,10 +1425,12 @@ export default {
             .bind(new Date().toISOString(), id).run();
           dispatchState = "sent";
         } catch {
+          await env.DB.prepare("UPDATE job_dispatch_outbox SET attempt_count = attempt_count + 1, last_error_code = 'queue_send_failed', updated_at = ? WHERE job_id = ?")
+            .bind(new Date().toISOString(), id).run();
           dispatchState = "pending";
         }
       } else if (body.task === "creator_pack" || body.task === "transcribe") {
-        await processMediaJob(id, env, { inline: body.task === "creator_pack" });
+        await processMediaJob(id, env, { inline: true });
         dispatchState = "inline";
         const latest = await env.DB.prepare("SELECT state FROM media_jobs WHERE id = ?").bind(id).first().catch(() => null);
         if (latest && typeof latest.state === "string") jobState = latest.state;
@@ -1426,6 +1440,8 @@ export default {
 
     const publicJobPath = path.match(/^\/api\/v1\/public\/jobs\/([0-9a-f-]{36})$/i);
     if (publicJobPath && request.method === "GET") {
+      const rate = await checkRateLimit(request, env, "public_job_read", 120, 60);
+      if (!rate.allowed) return json({ error: "rate_limited", message: "Too many status requests. Please wait a moment." }, 429, { ...headers, "Retry-After": String(rate.retryAfter) });
       if (!env.DB) return json({ error: "database_not_configured" }, 503, headers);
       const job = await env.DB.prepare("SELECT id, task_type, state, error_code, created_at, updated_at FROM media_jobs WHERE id = ?")
         .bind(publicJobPath[1]).first();
@@ -1448,6 +1464,8 @@ export default {
 
     const publicDownloadPath = path.match(/^\/api\/v1\/public\/jobs\/([0-9a-f-]{36})\/download$/i);
     if (publicDownloadPath && request.method === "GET") {
+      const rate = await checkRateLimit(request, env, "public_job_download", 30, 60);
+      if (!rate.allowed) return json({ error: "rate_limited", message: "Too many download requests. Please wait a moment." }, 429, { ...headers, "Retry-After": String(rate.retryAfter) });
       if (!env.DB || !env.MEDIA_BUCKET) return json({ error: "storage_not_configured" }, 503, headers);
       const output = await env.DB.prepare("SELECT object_key, file_name, content_type, size_bytes, expires_at FROM media_outputs WHERE job_id = ?")
         .bind(publicDownloadPath[1]).first();

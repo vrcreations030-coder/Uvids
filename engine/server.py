@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +28,8 @@ ALLOWED_DOMAINS = tuple(
 MAX_BYTES = int(os.environ.get("UVIDS_MAX_REQUEST_BYTES", "8192"))
 MAX_FILE_BYTES = int(os.environ.get("UVIDS_MAX_FILE_BYTES", str(1024 * 1024 * 1024)))
 MAX_INSPECT_OUTPUT_BYTES = 2 * 1024 * 1024
+MAX_CONCURRENT_JOBS = max(1, int(os.environ.get("UVIDS_MAX_CONCURRENT_JOBS", "4")))
+JOB_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_JOBS)
 TIMEOUT_SECONDS = int(os.environ.get("UVIDS_DOWNLOAD_TIMEOUT", "900"))
 OUTPUT_ROOT = Path(os.environ.get("UVIDS_OUTPUT_DIR", "/tmp/uvids-media")).resolve()
 OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
@@ -198,7 +201,7 @@ def classify_ytdlp_error(stderr: str, default_code: str) -> str:
     return default_code
 
 
-def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
+def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS, max_stdout_bytes: int | None = None) -> subprocess.CompletedProcess:
     binary = shutil.which("yt-dlp")
     if not binary:
         raise RuntimeError("yt_dlp_not_installed")
@@ -208,11 +211,61 @@ def run_ytdlp(args: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.Com
         "--retries", "2", "--fragment-retries", "2",
         "--restrict-filenames", "--no-progress", *args
     ]
-    return subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
-                          env={"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"})
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"}
+    if max_stdout_bytes is None:
+        return subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False, env=env)
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    stdout_chunks: list[bytes] = []
+    stderr_chunks: list[bytes] = []
+
+    def _drain_stderr() -> None:
+        assert proc.stderr is not None
+        total = 0
+        while True:
+            chunk = proc.stderr.read(8192)
+            if not chunk:
+                break
+            if total < 16384:
+                stderr_chunks.append(chunk[:16384 - total])
+                total += len(chunk)
+
+    stderr_thread = threading.Thread(target=_drain_stderr, daemon=True)
+    stderr_thread.start()
+    deadline = time.monotonic() + timeout
+    exceeded = False
+    try:
+        assert proc.stdout is not None
+        total_out = 0
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                proc.kill()
+                proc.wait(timeout=5)
+                raise subprocess.TimeoutExpired(command, timeout)
+            chunk = proc.stdout.read(65536)
+            if not chunk:
+                break
+            total_out += len(chunk)
+            if total_out > max_stdout_bytes:
+                exceeded = True
+                proc.kill()
+                break
+            stdout_chunks.append(chunk)
+        code = proc.wait(timeout=max(0.1, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+        stderr_thread.join(timeout=2)
+        raise
+    stderr_thread.join(timeout=2)
+    out = b"".join(stdout_chunks).decode("utf-8", errors="replace")
+    err = b"".join(stderr_chunks).decode("utf-8", errors="replace")
+    if exceeded:
+        return subprocess.CompletedProcess(command, -9, out + " ", "provider_metadata_too_large")
+    return subprocess.CompletedProcess(command, code, out, err)
 
 
-def run_ffprobe(file_path: Path, timeout: int = 15) -> dict:
+def run_ffprobe(file_path: Path, expected_format: str | None = None, timeout: int = 15) -> dict:
     binary = shutil.which("ffprobe")
     if not binary:
         return {
@@ -248,19 +301,31 @@ def run_ffprobe(file_path: Path, timeout: int = 15) -> dict:
     streams = data.get("streams") if isinstance(data, dict) else None
     if not isinstance(streams, list):
         return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "ffprobe_missing_streams", "streamCount": 0}
-    video_stream = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"), None)
+    video_stream = next(
+        (
+            s for s in streams
+            if isinstance(s, dict)
+            and s.get("codec_type") == "video"
+            and (s.get("disposition") or {}).get("attached_pic") != 1
+        ),
+        None
+    )
     audio_stream = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "audio"), None)
     if not video_stream and not audio_stream:
         return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "no_playable_streams", "streamCount": len(streams)}
+    if expected_format == "Audio · MP3" and not audio_stream:
+        return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "missing_audio_stream", "streamCount": len(streams)}
     fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
     raw_duration = fmt.get("duration")
     duration = None
-    try:
-        parsed_dur = float(raw_duration)
-        if math.isfinite(parsed_dur) and parsed_dur >= 0:
+    if raw_duration is not None and raw_duration != "":
+        try:
+            parsed_dur = float(raw_duration)
+            if not math.isfinite(parsed_dur) or parsed_dur <= 0:
+                return {"qaStatus": "failed", "qaChecked": True, "qaPassed": False, "reason": "invalid_duration", "streamCount": len(streams)}
             duration = round(parsed_dur, 3)
-    except (TypeError, ValueError, OverflowError):
-        duration = None
+        except (TypeError, ValueError, OverflowError):
+            duration = None
     width = video_stream.get("width") if video_stream else None
     height = video_stream.get("height") if video_stream else None
     valid_w = width if isinstance(width, int) and not isinstance(width, bool) and 0 < width <= 16384 else None
@@ -283,8 +348,31 @@ def run_ffprobe(file_path: Path, timeout: int = 15) -> dict:
     }
 
 
+def build_qa_summary_header(qa: dict) -> str:
+    payload = {
+        "qaStatus": qa["qaStatus"],
+        "streamCount": qa.get("streamCount", 0),
+        "videoCodec": qa.get("videoCodec"),
+        "audioCodec": qa.get("audioCodec"),
+        "width": qa.get("width"),
+        "height": qa.get("height"),
+        "durationSeconds": qa.get("durationSeconds"),
+        "formatName": qa.get("formatName"),
+    }
+    encoded = json.dumps(payload, separators=(",", ":"))
+    if len(encoded) <= 512:
+        return encoded
+    payload["formatName"] = None
+    encoded = json.dumps(payload, separators=(",", ":"))
+    if len(encoded) <= 512:
+        return encoded
+    return json.dumps({"qaStatus": qa["qaStatus"], "streamCount": qa.get("streamCount", 0)}, separators=(",", ":"))
+
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "UvidsEngine/0.1"
+    timeout = 30
 
     def _json(self, status: int, body: dict) -> None:
         payload = json.dumps(body).encode()
@@ -307,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(length)
             value = json.loads(raw)
             return value if isinstance(value, dict) else None
-        except (ValueError, json.JSONDecodeError):
+        except (ValueError, OSError, json.JSONDecodeError):
             return None
 
     def do_GET(self) -> None:
@@ -343,95 +431,98 @@ class Handler(BaseHTTPRequestHandler):
         if not shutil.which("yt-dlp"):
             self._json(503, {"error": "yt_dlp_not_installed"})
             return
-        if operation == "inspect":
-            try:
-                result = run_ytdlp(["--dump-single-json", "--simulate", request["url"]], timeout=60)
-            except subprocess.TimeoutExpired:
-                self._json(504, {"error": "inspection_timeout"})
-                return
-            if result.returncode != 0:
-                self._json(422, {"error": classify_ytdlp_error(result.stderr, "provider_inspection_failed")})
-                return
-            if len(result.stdout.encode("utf-8")) > MAX_INSPECT_OUTPUT_BYTES:
-                self._json(502, {"error": "provider_metadata_too_large"})
-                return
-            try:
-                info = json.loads(result.stdout)
-                payload = sanitize_inspection_info(info)
-            except (json.JSONDecodeError, ValueError):
-                self._json(502, {"error": "invalid_provider_response"})
-                return
-            self._json(200, payload)
+        if not JOB_SEMAPHORE.acquire(blocking=False):
+            self._json(503, {"error": "server_busy"})
             return
+        try:
+            if operation == "inspect":
+                try:
+                    result = run_ytdlp(["--dump-single-json", "--simulate", "--", request["url"]], timeout=60, max_stdout_bytes=MAX_INSPECT_OUTPUT_BYTES)
+                except subprocess.TimeoutExpired:
+                    self._json(504, {"error": "inspection_timeout"})
+                    return
+                except RuntimeError:
+                    self._json(503, {"error": "yt_dlp_not_installed"})
+                    return
+                if result.returncode == -9 and "provider_metadata_too_large" in (result.stderr or ""):
+                    self._json(502, {"error": "provider_metadata_too_large"})
+                    return
+                if result.returncode != 0:
+                    self._json(422, {"error": classify_ytdlp_error(result.stderr, "provider_inspection_failed")})
+                    return
+                if len(result.stdout.encode("utf-8")) > MAX_INSPECT_OUTPUT_BYTES:
+                    self._json(502, {"error": "provider_metadata_too_large"})
+                    return
+                try:
+                    info = json.loads(result.stdout)
+                    payload = sanitize_inspection_info(info)
+                except (json.JSONDecodeError, ValueError):
+                    self._json(502, {"error": "invalid_provider_response"})
+                    return
+                self._json(200, payload)
+                return
 
-        if request["format"] == "Audio · MP3" and not shutil.which("ffmpeg"):
-            self._json(503, {"error": "ffmpeg_not_installed"})
-            return
-        job_id = str(uuid.uuid4())
-        job_dir = (OUTPUT_ROOT / job_id).resolve()
-        if OUTPUT_ROOT not in job_dir.parents:
-            self._json(400, {"error": "invalid_output_path"})
-            return
-        job_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
-        output = str(job_dir / "%(id)s-%(title).80B.%(ext)s")
-        try:
-            download_args = [
-                "--format", FORMATS[request["format"]],
-                "--max-filesize", str(MAX_FILE_BYTES),
-                "--paths", str(job_dir),
-                "--output", output
-            ]
-            if request["format"] == "Audio · MP3":
-                download_args.extend(["--extract-audio", "--audio-format", "mp3"])
-            else:
-                download_args.extend(["--merge-output-format", "mp4"])
-            download_args.append(request["url"])
-            result = run_ytdlp(download_args)
-        except subprocess.TimeoutExpired:
-            shutil.rmtree(job_dir, ignore_errors=True)
-            self._json(504, {"error": "download_timeout"})
-            return
-        if result.returncode != 0:
-            shutil.rmtree(job_dir, ignore_errors=True)
-            self._json(422, {"error": classify_ytdlp_error(result.stderr, "provider_download_failed")})
-            return
-        files = [p for p in job_dir.iterdir() if p.is_file()]
-        if len(files) != 1 or files[0].stat().st_size <= 0 or files[0].stat().st_size > MAX_FILE_BYTES:
-            shutil.rmtree(job_dir, ignore_errors=True)
-            self._json(413, {"error": "output_size_or_file_count_rejected"})
-            return
-        file_path = files[0]
-        qa = run_ffprobe(file_path)
-        if qa["qaStatus"] == "failed":
-            shutil.rmtree(job_dir, ignore_errors=True)
-            self._json(422, {"error": "corrupt_or_empty_media", "qa": qa})
-            return
-        qa_summary = json.dumps({
-            "qaStatus": qa["qaStatus"],
-            "streamCount": qa.get("streamCount", 0),
-            "videoCodec": qa.get("videoCodec"),
-            "audioCodec": qa.get("audioCodec"),
-            "width": qa.get("width"),
-            "height": qa.get("height"),
-            "durationSeconds": qa.get("durationSeconds"),
-            "formatName": qa.get("formatName"),
-        }, separators=(",", ":"))[:512]
-        self.send_response(200)
-        self.send_header("Content-Type", guess_media_mime(file_path))
-        self.send_header("Content-Disposition", 'attachment; filename="' + re.sub(r'[^A-Za-z0-9._-]', '_', file_path.name)[:180] + '"')
-        self.send_header("Content-Length", str(file_path.stat().st_size))
-        self.send_header("X-Uvids-Job-Id", job_id)
-        self.send_header("X-Uvids-QA", qa["qaStatus"])
-        self.send_header("X-Uvids-Media-Summary", qa_summary)
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        try:
-            with file_path.open("rb") as handle:
-                shutil.copyfileobj(handle, self.wfile)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+            if request["format"] == "Audio · MP3" and not shutil.which("ffmpeg"):
+                self._json(503, {"error": "ffmpeg_not_installed"})
+                return
+            job_id = str(uuid.uuid4())
+            job_dir = (OUTPUT_ROOT / job_id).resolve()
+            if OUTPUT_ROOT not in job_dir.parents:
+                self._json(400, {"error": "invalid_output_path"})
+                return
+            job_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+            try:
+                output = str(job_dir / "%(id)s-%(title).80B.%(ext)s")
+                download_args = [
+                    "--format", FORMATS[request["format"]],
+                    "--max-filesize", str(MAX_FILE_BYTES),
+                    "--paths", str(job_dir),
+                    "--output", output
+                ]
+                if request["format"] == "Audio · MP3":
+                    download_args.extend(["--extract-audio", "--audio-format", "mp3"])
+                else:
+                    download_args.extend(["--merge-output-format", "mp4"])
+                download_args.extend(["--", request["url"]])
+                try:
+                    result = run_ytdlp(download_args)
+                except subprocess.TimeoutExpired:
+                    self._json(504, {"error": "download_timeout"})
+                    return
+                except RuntimeError:
+                    self._json(503, {"error": "yt_dlp_not_installed"})
+                    return
+                if result.returncode != 0:
+                    self._json(422, {"error": classify_ytdlp_error(result.stderr, "provider_download_failed")})
+                    return
+                files = [p for p in job_dir.iterdir() if p.is_file()]
+                if len(files) != 1 or files[0].stat().st_size <= 0 or files[0].stat().st_size > MAX_FILE_BYTES:
+                    self._json(413, {"error": "output_size_or_file_count_rejected"})
+                    return
+                file_path = files[0]
+                qa = run_ffprobe(file_path, expected_format=request["format"])
+                if qa["qaStatus"] == "failed":
+                    self._json(422, {"error": "corrupt_or_empty_media", "qa": qa})
+                    return
+                qa_summary = build_qa_summary_header(qa)
+                self.send_response(200)
+                self.send_header("Content-Type", guess_media_mime(file_path))
+                self.send_header("Content-Disposition", 'attachment; filename="' + re.sub(r'[^A-Za-z0-9._-]', '_', file_path.name)[:180] + '"')
+                self.send_header("Content-Length", str(file_path.stat().st_size))
+                self.send_header("X-Uvids-Job-Id", job_id)
+                self.send_header("X-Uvids-QA", qa["qaStatus"])
+                self.send_header("X-Uvids-Media-Summary", qa_summary)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    with file_path.open("rb") as handle:
+                        shutil.copyfileobj(handle, self.wfile)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+            finally:
+                shutil.rmtree(job_dir, ignore_errors=True)
         finally:
-            shutil.rmtree(job_dir, ignore_errors=True)
+            JOB_SEMAPHORE.release()
 
     def log_message(self, fmt: str, *args) -> None:
         # Never log request URLs, query strings, or authorization headers.

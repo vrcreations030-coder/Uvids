@@ -43,6 +43,7 @@
   </div>
   <div class="tab-panel" id="tab-transcript" hidden>
     <p class="honest-note" id="transcriptNote">Generate a speech-to-text transcript with SRT and VTT caption export when a transcription provider is connected.</p>
+    <label class="rights-box"><input type="checkbox" id="rightsConfirmTranscript"><span>I confirm this is a public link and I own or have permission to transcribe this media.</span></label>
     <div class="toolkit-actions">
       <button type="button" class="btn-secondary" id="startTranscriptBtn">Generate Transcript</button>
       <button type="button" class="btn-secondary" id="exportSrtBtn" disabled>Export .SRT</button>
@@ -52,6 +53,7 @@
   </div>
   <div class="tab-panel" id="tab-summary" hidden>
     <p class="honest-note" id="summaryNote">Create a concise creator summary and key points from this media.</p>
+    <label class="rights-box"><input type="checkbox" id="rightsConfirmSummary"><span>I confirm this is a public link and I own or have permission to process its metadata and audio for summary generation.</span></label>
     <div class="toolkit-actions">
       <button type="button" class="btn-secondary" id="startSummaryBtn">Generate Summary &amp; Hashtags</button>
     </div>
@@ -123,7 +125,8 @@ function renderStudio(data,url,source){
   $("#transcriptBox").hidden=true;$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;lastTranscript=null;
   $("#summaryText").hidden=true;$("#summaryBullets").hidden=true;$("#visualBox").hidden=true;$("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;$("#hashtagChips").replaceChildren();$("#copyHashtagsBtn").disabled=true;lastHashtags=[];
   const meta=data.metadata||{};const thumb=$("#mediaThumb");
-  if(meta.thumbnail){thumb.src=meta.thumbnail;thumb.hidden=false}else{thumb.hidden=true;thumb.removeAttribute("src")}
+  let safeThumb="";try{if(typeof meta.thumbnail==="string"&&new URL(meta.thumbnail).protocol==="https:")safeThumb=meta.thumbnail}catch{}
+  if(safeThumb){thumb.src=safeThumb;thumb.hidden=false}else{thumb.hidden=true;thumb.removeAttribute("src")}
   $("#metaPlatform").textContent=data.platform||(source?source[0]:"Public Link");
   $("#metaSource").textContent=data.metadataSource&&data.metadataSource!=="none"?("Source: "+data.metadataSource):"Domain verified";
   $("#metaTitle").textContent=meta.title||(source?source[0]+" link ready":"Public media link");
@@ -159,14 +162,14 @@ $("#inspectBtn").addEventListener("click",async()=>{
   }finally{$("#inspectBtn").disabled=false}
 });
 async function pollPublicJob(jobId,onUpdate,onDone,onFail){
-  for(let i=0;i<90;i++){
+  for(let i=0;i<120;i++){
     await new Promise(r=>setTimeout(r,1500));
     const data=await apiFetch("/api/v1/public/jobs/"+encodeURIComponent(jobId));
     onUpdate(data);
     if(data.job.state==="succeeded"){onDone(data);return}
     if(data.job.state==="failed"||data.job.state==="cancelled"){onFail(data);return}
   }
-  onFail({job:{error_code:"poll_timeout"}});
+  onFail({job:{error_code:"poll_timeout_still_processing"}});
 }
 $("#startDownloadBtn").addEventListener("click",async()=>{
   if(!$("#rightsConfirmPublic").checked){showResult("!","Rights confirmation required","Please confirm you own or have permission to process this public media.");return}
@@ -185,13 +188,14 @@ $("#startDownloadBtn").addEventListener("click",async()=>{
       }
     },d=>{
       $("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("done");$("#downloadProgressText").textContent="Ready to save ("+(d.output?.file_name||"media")+")";
-      if(d.downloadPath){$("#downloadFileLink").href=(apiBase||"")+d.downloadPath;$("#downloadFileLink").hidden=false}
+      if(typeof d.downloadPath==="string"&&d.downloadPath.startsWith("/api/v1/public/jobs/")){$("#downloadFileLink").href=(apiBase||"")+d.downloadPath;$("#downloadFileLink").hidden=false}
     },d=>{
-      $("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("error");$("#downloadProgressText").textContent="Unavailable: "+(d.job?.error_code||"processing_failed");
+      $("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("error");$("#downloadProgressText").textContent=d.job?.error_code==="poll_timeout_still_processing"?"Still processing or timed out while polling. Check again shortly.":"Unavailable: "+(d.job?.error_code||"processing_failed");
     });
   }catch(err){$("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("error");$("#downloadProgressText").textContent=err.message}finally{$("#startDownloadBtn").disabled=false}
 });
 $("#startTranscriptBtn").addEventListener("click",async()=>{
+  if(!$("#rightsConfirmTranscript").checked){$("#transcriptNote").textContent="Confirm public media rights above before generating a transcript.";return}
   $("#startTranscriptBtn").disabled=true;$("#transcriptNote").textContent="Running transcription job…";
   try{
     const created=await apiFetch("/api/v1/public/jobs",{method:"POST",body:JSON.stringify({task:"transcribe",publicMedia:true,rightsConfirmed:true,url:currentUrl})});
@@ -207,6 +211,7 @@ function downloadTextFile(name,content,mime){const blob=new Blob([content],{type
 $("#exportSrtBtn").addEventListener("click",()=>{if(lastTranscript&&lastTranscript.srt)downloadTextFile("uvids-transcript.srt",lastTranscript.srt,"application/x-subrip")});
 $("#exportVttBtn").addEventListener("click",()=>{if(lastTranscript&&lastTranscript.vtt)downloadTextFile("uvids-transcript.vtt",lastTranscript.vtt,"text/vtt")});
 $("#startSummaryBtn").addEventListener("click",async()=>{
+  if(!$("#rightsConfirmSummary").checked){$("#summaryNote").textContent="Confirm public media rights above before generating a summary and hashtags.";return}
   $("#startSummaryBtn").disabled=true;$("#summaryNote").textContent="Generating creator summary & hashtags…";
   $("#visualBox").hidden=true;$("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;
   if(lastTranscript&&lastTranscript._source==="creator_pack"){lastTranscript=null;$("#transcriptBox").hidden=true;$("#transcriptBox").textContent="";$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;$("#transcriptNote").textContent="Generate a speech-to-text transcript with SRT and VTT caption export when a transcription provider is connected.";}

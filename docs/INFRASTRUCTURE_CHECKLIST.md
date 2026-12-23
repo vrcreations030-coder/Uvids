@@ -72,8 +72,15 @@ python3 worker/test/deployment_preflight.py
 | `ADMIN_API_TOKEN` | Yes | Bearer token protecting `/admin.html` API calls (`/api/v1/ops/*`, `/api/v1/jobs/*`, `/api/v1/admin/*`). Generate with `openssl rand -hex 32`. |
 | `MEDIA_ENGINE_TOKEN` | When engine connected | Bearer token matching `UVIDS_ENGINE_TOKEN` on the isolated engine. |
 | `MEDIA_ENGINE_URL` | When engine connected | Clean HTTPS origin of the isolated engine (e.g., `https://engine.yourdomain.example`, no path/port). |
-| `AI_API_BASE` | Optional | OpenAI-compatible API base URL (e.g., `https://api.openai.com/v1` or `https://api.groq.com/openai/v1`). |
+| `AI_API_BASE` | Optional | OpenAI-compatible public HTTPS API base URL (e.g., `https://api.openai.com/v1` or `https://api.groq.com/openai/v1`). |
 | `AI_API_KEY` | Optional | API key for Whisper transcription and LLM summarization. |
+| `AI_MODEL` | Optional | LLM model override (default `gpt-4o-mini`). |
+| `AI_WHISPER_MODEL` | Optional | Transcription model override (default `whisper-1`). |
+| `OPS_ALERT_WEBHOOK_URL` | Optional | Public HTTPS webhook URL for Secretary hourly anomaly alerts. |
+| `MAX_MEDIA_OUTPUT_BYTES` | Optional | Max R2 output size in bytes (default `1073741824` / 1 GiB). |
+| `ENGINE_REQUEST_TIMEOUT_MS` | Optional | Worker-to-engine request timeout in ms (default `120000`, clamped `5000–300000`). |
+| `UVIDS_ALLOWED_DOMAINS` | Engine env | Comma-separated public domain allowlist set on the isolated Media Engine (fail-closed when empty). |
+| `UVIDS_MAX_CONCURRENT_JOBS` | Engine env | Max concurrent `yt-dlp` jobs in the isolated Media Engine (default `4`). |
 
 ### GitHub `production` Environment (for Manual Actions Workflows)
 

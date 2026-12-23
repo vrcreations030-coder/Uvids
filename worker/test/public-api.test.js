@@ -472,5 +472,84 @@ test("inline creator_pack returns actual terminal state instead of queued", asyn
   assert.equal(body.job.state, "failed");
 });
 
+test("public jobs reject uncatalogued domains for creator_pack and transcribe", async () => {
+  const db = makeMemoryDb();
+  const env = { DB: db };
+  for (const task of ["creator_pack", "transcribe"]) {
+    const res = await worker.fetch(new Request("https://api.example/api/v1/public/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.78" },
+      body: JSON.stringify({ task, publicMedia: true, rightsConfirmed: true, url: "https://example.org/video.mp4" })
+    }), env);
+    assert.equal(res.status, 422);
+    const body = await res.json();
+    assert.equal(body.error, "platform_not_catalogued");
+  }
+});
 
+test("oEmbed sanitizes private thumbnail URLs and runCreatorPack rejects private AI_API_BASE and parses braced prose", async () => {
+  const fallback = await fetchPublicMetadataFallback(
+    "https://www.youtube.com/watch?v=privthumb",
+    "youtube",
+    async () => new Response(JSON.stringify({
+      title: "Safe Title",
+      author_name: "Creator",
+      thumbnail_url: "https://127.0.0.1/internal.png"
+    }), { status: 200, headers: { "Content-Type": "application/json" } })
+  );
+  assert.equal(fallback.available, true);
+  assert.equal(fallback.metadata.thumbnail, null);
 
+  let fetchCalled = false;
+  const blockedAi = await runCreatorPack(
+    { AI_API_BASE: "https://127.0.0.1/v1", AI_API_KEY: "test-key" },
+    { url: "https://youtube.com/watch?v=1", platformId: "youtube", metadata: null },
+    async () => { fetchCalled = true; throw new Error("must not call private AI_API_BASE"); }
+  );
+  assert.equal(fetchCalled, false);
+  assert.equal(blockedAi.providerConfigured, false);
+  assert.equal(blockedAi.reason, "ai_provider_not_configured");
+
+  const braced = await runCreatorPack(
+    { AI_API_BASE: "https://api.example.com/v1", AI_API_KEY: "test-key" },
+    { url: "https://youtube.com/watch?v=2", platformId: "youtube", metadata: { title: "Demo" } },
+    async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "Note {format}: {\"summary\":\"Clean\",\"bullets\":[\"A\"],\"hashtags\":[\"#ok\"]}" } }]
+    }), { status: 200 })
+  );
+  assert.equal(braced.available, true);
+  assert.equal(braced.provider, "ai-api");
+  assert.equal(braced.summary, "Clean");
+});
+
+test("protected endpoints require strict Bearer prefix on Authorization header", async () => {
+  const res = await worker.fetch(new Request("https://api.example/api/v1/agents", {
+    headers: { Authorization: "secret-admin-token" }
+  }), { ADMIN_API_TOKEN: "secret-admin-token" });
+  assert.equal(res.status, 401);
+});
+
+test("public job queue-send failure increments outbox attempt_count", async () => {
+  const updates = [];
+  const db = {
+    prepare(sql) {
+      return {
+        sql, args: [],
+        bind(...a) { this.args = a; return this; },
+        async first() { return null; },
+        async all() { return { results: [] }; },
+        async run() { updates.push(sql); return { meta: { changes: 1 } }; }
+      };
+    },
+    async batch() { return []; }
+  };
+  const res = await worker.fetch(new Request("https://api.example/api/v1/public/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.79" },
+    body: JSON.stringify({ task: "creator_pack", publicMedia: true, rightsConfirmed: true, url: "https://www.youtube.com/watch?v=qfail" })
+  }), { DB: db, MEDIA_JOBS_QUEUE: { async send() { throw new Error("queue down"); } } });
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.dispatchState, "pending");
+  assert.ok(updates.some(sql => sql.includes("UPDATE job_dispatch_outbox") && sql.includes("queue_send_failed")));
+});
