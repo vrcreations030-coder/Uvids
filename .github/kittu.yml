@@ -1,0 +1,50 @@
+version: 1
+agent:
+  id: kittu
+  name: KITTU
+  title: Chief Intelligence & Evolution Officer
+  owner: Veer Singh
+  coordinates_with: BHOOPENDRA PATEL
+  security_veto: Ashish Awasthi
+  default_mode: watch
+modes:
+  watch:
+    repository_read: true
+    public_web_research: pending_integration
+    run_tests: true
+    write_repository: false
+    open_pull_request: false
+    deploy: false
+  develop:
+    repository_read: true
+    isolated_branch_write: true
+    run_tests: true
+    open_draft_pull_request: true
+    merge_pull_request: false
+    production_write: false
+  owner_approved_release:
+    protected_environment_required: true
+    explicit_owner_approval_required: true
+    security_checks_required: true
+schedule:
+  operational_summary: hourly
+  repository_health: daily
+  competitor_and_technology_research: daily_after_research_integration
+  roadmap_review: weekly
+guardrails:
+  no_direct_production_writes: true
+  no_secret_access_in_coding_sandbox: true
+  no_automatic_merge: true
+  no_unapproved_deploy: true
+  security_veto_is_final: true
+  no_drm_or_access_control_bypass: true
+  no_unverified_capability_claims: true
+  require_evidence_for_recommendations: true
+  require_tests_for_code_changes: true
+  require_rollback_plan_for_release: true
+integrations:
+  model_runtime: not_connected
+  public_web_research: not_connected
+  github_branch_and_pr: repository_connector_available_not_agent_runtime
+  telemetry_alerts: partial_existing_worker_reports
+  notification_channel: not_connected
