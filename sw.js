@@ -1,4 +1,4 @@
-const CACHE = "uvids-shell-v2";
+const CACHE = "uvids-shell-v3";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/site.css", "/assets/uvids-mark.svg", "/about.html", "/platforms.html", "/help.html", "/contact.html", "/privacy.html", "/terms.html", "/acceptable-use.html", "/status.html"];
 
 self.addEventListener("install", event => {
@@ -15,7 +15,7 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/admin.html") return;
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/admin.html" || url.pathname === "/admin") return;
   if (url.pathname.startsWith("/api/")) return;
 
   event.respondWith(
