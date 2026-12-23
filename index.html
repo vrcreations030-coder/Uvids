@@ -9,16 +9,75 @@
 <div class="studio-body">
 <div class="mode-switch"><button class="active" data-mode="video">Video</button><button data-mode="audio">Audio</button><button data-mode="details">Link details</button></div>
 <label class="field-label" for="mediaUrl">PASTE YOUR LINK <span>HTTPS address</span></label>
-<div class="url-row" id="urlShell"><span class="url-platform-icon"><img id="platformIcon" src="https://cdn.simpleicons.org/link/8790a0" alt=""></span><input id="mediaUrl" type="url" placeholder="Paste video or audio link here" autocomplete="url"><button class="action-button" id="inspectBtn">IDENTIFY LINK <b>→</b></button></div>
+<div class="url-row" id="urlShell"><span class="url-platform-icon"><img id="platformIcon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238790a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E" alt=""></span><input id="mediaUrl" type="url" placeholder="Paste video or audio link here" autocomplete="url"><button class="action-button" id="inspectBtn">IDENTIFY LINK <b>→</b></button></div>
 <div class="source-status"><span class="source-pulse"></span><span id="platformMessage">Platform will be detected automatically</span><span class="source-hint">No login details needed</span></div>
 <div class="platform-quick"><span class="platform-quick-label">QUICK SELECT</span><button data-platform="YouTube"><img src="https://cdn.simpleicons.org/youtube/FF0033" alt="">YouTube</button><button data-platform="Instagram"><img src="https://cdn.simpleicons.org/instagram/E4405F" alt="">Instagram</button><button data-platform="TikTok"><img src="https://cdn.simpleicons.org/tiktok/111111" alt="">TikTok</button><button data-platform="Facebook"><img src="https://cdn.simpleicons.org/facebook/0866FF" alt="">Facebook</button><button data-platform="X"><img src="https://cdn.simpleicons.org/x/111111" alt="">X</button><button data-platform="RedNote"><img src="https://www.xiaohongshu.com/favicon.ico" alt="">RedNote</button></div>
-<div class="result-message" id="result" role="status" aria-live="polite"><div class="result-icon">✓</div><div><b id="resultTitle">Link check</b><span id="resultText"></span></div></div>
-<div class="quality-gate" id="qualityGate" hidden><div><b>Media is ready</b><span>Choose the quality available for this fetched video.</span></div><div class="quality-options" id="qualityOptions"></div></div>
+<div class="result-message" id="result" role="status" aria-live="polite"><div class="result-icon" id="resultIcon">✓</div><div><b id="resultTitle">Link check</b><span id="resultText"></span></div></div>
+<div class="studio-workspace" id="studioWorkspace" hidden>
+  <div class="media-preview">
+    <img class="media-thumb" id="mediaThumb" alt="" hidden>
+    <div class="media-meta">
+      <div class="media-badges"><span class="media-badge" id="metaPlatform">Platform</span><span class="media-badge subtle" id="metaSource">Metadata</span></div>
+      <h2 class="media-title" id="metaTitle">Untitled media</h2>
+      <div class="media-sub" id="metaSub"></div>
+    </div>
+  </div>
+  <div class="result-tabs" role="tablist">
+    <button type="button" class="active" data-result-tab="download" role="tab" aria-selected="true">Download</button>
+    <button type="button" data-result-tab="transcript" role="tab" aria-selected="false">Transcript</button>
+    <button type="button" data-result-tab="summary" role="tab" aria-selected="false">Summary</button>
+    <button type="button" data-result-tab="hashtags" role="tab" aria-selected="false">Hashtags</button>
+  </div>
+  <div class="tab-panel" id="tab-download">
+    <p class="honest-note" id="downloadNote"></p>
+    <div class="quality-options" id="qualityOptions"></div>
+    <label class="rights-box" id="rightsBox" hidden><input type="checkbox" id="rightsConfirmPublic"><span>I confirm this is a public link and I own or have permission to process and download this media.</span></label>
+    <div class="toolkit-actions">
+      <button type="button" class="action-button" id="startDownloadBtn" hidden>PROCESS &amp; DOWNLOAD</button>
+      <a class="btn-secondary" id="downloadFileLink" hidden download>SAVE FILE</a>
+    </div>
+    <div class="job-progress" id="downloadProgress" hidden>
+      <div id="downloadProgressText">Preparing job…</div>
+      <div class="progress-track"><div class="progress-fill" id="downloadProgressBar"></div></div>
+    </div>
+  </div>
+  <div class="tab-panel" id="tab-transcript" hidden>
+    <p class="honest-note" id="transcriptNote">Generate a speech-to-text transcript with SRT and VTT caption export when a transcription provider is connected.</p>
+    <label class="rights-box"><input type="checkbox" id="rightsConfirmTranscript"><span>I confirm this is a public link and I own or have permission to transcribe this media.</span></label>
+    <div class="toolkit-actions">
+      <button type="button" class="btn-secondary" id="startTranscriptBtn">Generate Transcript</button>
+      <button type="button" class="btn-secondary" id="exportSrtBtn" disabled>Export .SRT</button>
+      <button type="button" class="btn-secondary" id="exportVttBtn" disabled>Export .VTT</button>
+    </div>
+    <div class="transcript-box" id="transcriptBox" hidden></div>
+  </div>
+  <div class="tab-panel" id="tab-summary" hidden>
+    <p class="honest-note" id="summaryNote">Create a concise creator summary and key points from this media.</p>
+    <label class="rights-box"><input type="checkbox" id="rightsConfirmSummary"><span>I confirm this is a public link and I own or have permission to process its metadata and audio for summary generation.</span></label>
+    <div class="toolkit-actions">
+      <button type="button" class="btn-secondary" id="startSummaryBtn">Generate Summary &amp; Hashtags</button>
+    </div>
+    <div class="transcript-box" id="summaryText" hidden></div>
+    <ul class="summary-list" id="summaryBullets" hidden></ul>
+    <div class="visual-insights" id="visualBox" hidden>
+      <p class="honest-note" id="visualNote"></p>
+      <div class="transcript-box" id="visualAltText" hidden></div>
+      <ul class="summary-list" id="visualConcepts" hidden></ul>
+    </div>
+  </div>
+  <div class="tab-panel" id="tab-hashtags" hidden>
+    <p class="honest-note" id="hashtagsNote">Platform-ready hashtags appear here after generating the creator pack.</p>
+    <div class="hashtag-chips" id="hashtagChips"></div>
+    <div class="toolkit-actions">
+      <button type="button" class="btn-secondary" id="copyHashtagsBtn" disabled>Copy all hashtags</button>
+    </div>
+  </div>
+</div>
 </div></div>
 <div class="workspace-foot"><span><b>01</b> Paste a public link</span><span><b>02</b> Identify the source</span><span><b>03</b> Fetch & review media</span></div>
 </section>
 <section class="band" id="platforms"><div class="shell"><div class="section-heading"><div><div class="eyebrow">Platform directory</div><h2>Made for the platforms<br>you already use.</h2></div><p>Recognise familiar services by their public web address. Actual media access depends on each platform’s rules and the services connected to Uvids.</p></div><div class="category-tabs"><button class="active" data-filter="all">All platforms</button><button data-filter="video">Video</button><button data-filter="social">Social</button><button data-filter="audio">Audio</button><button data-filter="community">Community</button></div><div class="platform-list">
-<article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/youtube/FF0033" alt="YouTube logo"><div><strong>YouTube</strong><small>Videos & Shorts</small></div></article><article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/vimeo/1AB7EA" alt="Vimeo logo"><div><strong>Vimeo</strong><small>Video pages</small></div></article><article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/dailymotion/00ADEF" alt="Dailymotion logo"><div><strong>Dailymotion</strong><small>Video pages</small></div></article><article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/rumble/85C742" alt="Rumble logo"><div><strong>Rumble</strong><small>Video pages</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/tiktok/111111" alt="TikTok logo"><div><strong>TikTok</strong><small>Short-form video</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/instagram/E4405F" alt="Instagram logo"><div><strong>Instagram</strong><small>Reels & public posts</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/facebook/0866FF" alt="Facebook logo"><div><strong>Facebook</strong><small>Public posts</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/x/111111" alt="X logo"><div><strong>X</strong><small>Posts & media</small></div></article><article class="platform-item" data-category="social"><img src="https://www.xiaohongshu.com/favicon.ico" alt="RedNote logo"><div><strong>RedNote</strong><small>Public notes & video</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/pinterest/BD081C" alt="Pinterest logo"><div><strong>Pinterest</strong><small>Pins & video</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/snapchat/111111" alt="Snapchat logo"><div><strong>Snapchat</strong><small>Public Spotlight</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/threads/111111" alt="Threads logo"><div><strong>Threads</strong><small>Public posts</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/linkedin/0A66C2" alt="LinkedIn logo"><div><strong>LinkedIn</strong><small>Public posts</small></div></article><article class="platform-item" data-category="audio"><img src="https://cdn.simpleicons.org/soundcloud/FF5500" alt="SoundCloud logo"><div><strong>SoundCloud</strong><small>Audio pages</small></div></article><article class="platform-item" data-category="audio"><img src="https://cdn.simpleicons.org/bandcamp/408294" alt="Bandcamp logo"><div><strong>Bandcamp</strong><small>Artist releases</small></div></article><article class="platform-item" data-category="audio"><img src="https://cdn.simpleicons.org/mixcloud/5000FF" alt="Mixcloud logo"><div><strong>Mixcloud</strong><small>Audio shows</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/twitch/9146FF" alt="Twitch logo"><div><strong>Twitch</strong><small>Public channels</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/reddit/FF4500" alt="Reddit logo"><div><strong>Reddit</strong><small>Posts & hosted media</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/kick/53FC18" alt="Kick logo"><div><strong>Kick</strong><small>Public channels</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/bilibili/00A1D6" alt="Bilibili logo"><div><strong>Bilibili</strong><small>Video pages</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/tumblr/36465D" alt="Tumblr logo"><div><strong>Tumblr</strong><small>Posts & media</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/odysee/EF1970" alt="Odysee logo"><div><strong>Odysee</strong><small>Public media</small></div></article>
+<article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/youtube/FF0033" alt="YouTube logo"><div><strong>YouTube</strong><small>Videos & Shorts</small></div></article><article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/vimeo/1AB7EA" alt="Vimeo logo"><div><strong>Vimeo</strong><small>Video pages</small></div></article><article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/dailymotion/00ADEF" alt="Dailymotion logo"><div><strong>Dailymotion</strong><small>Video pages</small></div></article><article class="platform-item" data-category="video"><img src="https://cdn.simpleicons.org/rumble/85C742" alt="Rumble logo"><div><strong>Rumble</strong><small>Video pages</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/tiktok/111111" alt="TikTok logo"><div><strong>TikTok</strong><small>Short-form video</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/instagram/E4405F" alt="Instagram logo"><div><strong>Instagram</strong><small>Reels & public posts</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/facebook/0866FF" alt="Facebook logo"><div><strong>Facebook</strong><small>Public posts</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/x/111111" alt="X logo"><div><strong>X</strong><small>Posts & media</small></div></article><article class="platform-item" data-category="social"><img src="https://www.xiaohongshu.com/favicon.ico" alt="RedNote logo"><div><strong>RedNote</strong><small>Public notes & video</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/pinterest/BD081C" alt="Pinterest logo"><div><strong>Pinterest</strong><small>Pins & video</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/snapchat/111111" alt="Snapchat logo"><div><strong>Snapchat</strong><small>Public Spotlight</small></div></article><article class="platform-item" data-category="social"><img src="https://cdn.simpleicons.org/threads/111111" alt="Threads logo"><div><strong>Threads</strong><small>Public posts</small></div></article><article class="platform-item" data-category="social"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230A66C2'%3E%3Cpath d='M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z'/%3E%3C/svg%3E" alt="LinkedIn logo"><div><strong>LinkedIn</strong><small>Public posts</small></div></article><article class="platform-item" data-category="audio"><img src="https://cdn.simpleicons.org/soundcloud/FF5500" alt="SoundCloud logo"><div><strong>SoundCloud</strong><small>Audio pages</small></div></article><article class="platform-item" data-category="audio"><img src="https://cdn.simpleicons.org/bandcamp/408294" alt="Bandcamp logo"><div><strong>Bandcamp</strong><small>Artist releases</small></div></article><article class="platform-item" data-category="audio"><img src="https://cdn.simpleicons.org/mixcloud/5000FF" alt="Mixcloud logo"><div><strong>Mixcloud</strong><small>Audio shows</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/twitch/9146FF" alt="Twitch logo"><div><strong>Twitch</strong><small>Public channels</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/reddit/FF4500" alt="Reddit logo"><div><strong>Reddit</strong><small>Posts & hosted media</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/kick/53FC18" alt="Kick logo"><div><strong>Kick</strong><small>Public channels</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/bilibili/00A1D6" alt="Bilibili logo"><div><strong>Bilibili</strong><small>Video pages</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/tumblr/36465D" alt="Tumblr logo"><div><strong>Tumblr</strong><small>Posts & media</small></div></article><article class="platform-item" data-category="community"><img src="https://cdn.simpleicons.org/odysee/EF1970" alt="Odysee logo"><div><strong>Odysee</strong><small>Public media</small></div></article>
 </div></div></section>
 <section class="how-guide" id="how-it-works"><div class="shell">
 <div class="guide-intro"><div><div class="eyebrow">HOW UVIDS WORKS</div><h2>From a link to a<br><em>creator-ready file.</em></h2></div><p>A simple flow, with each step shown clearly. Quality choices belong to the media result—not the empty search box.</p></div>
@@ -46,16 +105,151 @@
 <section class="cta-strip"><div class="shell cta-inner"><div><h2>Have a question about Uvids?</h2><p>Find a quick answer or get in touch with the support team.</p></div><a class="text-link" href="/help.html">VISIT THE HELP DESK ↗</a></div></section></main>
 <footer class="site-footer"><div class="shell"><div class="footer-main"><div class="footer-intro"><a class="footer-brand" href="/"><img src="/assets/uvids-mark.svg" alt=""><span><b>UVIDS PRO</b><small>MEDIA WORKSPACE</small></span></a><p>A clearer place to identify public media links and understand the next step. Built with care by BASARI INFOTECH.</p></div><div class="footer-col"><h3>Explore</h3><a href="/about.html">About Uvids</a><a href="/platforms.html">Platform directory</a><a href="/help.html">Help centre</a><a href="/contact.html">Contact</a></div><div class="footer-col"><h3>Information</h3><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a><a href="/acceptable-use.html">Acceptable use</a><a href="/status.html">Service status</a></div><div class="footer-col"><h3>Studio</h3><a href="/admin.html">Admin workspace</a><a href="mailto:uvids.support@gmail.com">Email support</a><a href="https://github.com/vrcreations030-coder/Uvids">Project repository ↗</a></div></div><div class="footer-bottom"><span>© 2026 <strong>UVIDS PRO · BASARI INFOTECH</strong>. All rights reserved.</span><span>Use public content responsibly. Platform names belong to their respective owners.</span></div></div></footer>
 <script>
-const $=s=>document.querySelector(s);let mode="video";
+const $=s=>document.querySelector(s);let mode="video",currentUrl="",selectedFormat="Original quality",lastTranscript=null,lastHashtags=[];
+const apiBase=(document.documentElement.dataset.apiBase||"").replace(/\/$/,"");
 const sources={"youtube.com":["YouTube","youtube","FF0033"],"youtu.be":["YouTube","youtube","FF0033"],"instagram.com":["Instagram","instagram","E4405F"],"tiktok.com":["TikTok","tiktok","111111"],"facebook.com":["Facebook","facebook","0866FF"],"fb.watch":["Facebook","facebook","0866FF"],"x.com":["X","x","111111"],"twitter.com":["X","x","111111"],"reddit.com":["Reddit","reddit","FF4500"],"vimeo.com":["Vimeo","vimeo","1AB7EA"],"soundcloud.com":["SoundCloud","soundcloud","FF5500"],"pinterest.com":["Pinterest","pinterest","BD081C"],"pin.it":["Pinterest","pinterest","BD081C"],"snapchat.com":["Snapchat","snapchat","111111"],"twitch.tv":["Twitch","twitch","9146FF"],"dailymotion.com":["Dailymotion","dailymotion","00ADEF"],"rumble.com":["Rumble","rumble","85C742"],"kick.com":["Kick","kick","53FC18"],"bilibili.com":["Bilibili","bilibili","00A1D6"],"b23.tv":["Bilibili","bilibili","00A1D6"],"threads.net":["Threads","threads","111111"],"linkedin.com":["LinkedIn","linkedin","0A66C2"],"tumblr.com":["Tumblr","tumblr","36465D"],"bandcamp.com":["Bandcamp","bandcamp","408294"],"mixcloud.com":["Mixcloud","mixcloud","5000FF"],"odysee.com":["Odysee","odysee","EF1970"],"xiaohongshu.com":["RedNote","xiaohongshu","E83D56"],"xhslink.com":["RedNote","xiaohongshu","E83D56"]};
 function identify(host){host=host.toLowerCase().replace(/^www\./,"");for(const d in sources)if(host===d||host.endsWith("."+d))return sources[d];return null}
-function paint(source){const [name,slug,color]=source||["Unknown source","link","8790a0"];document.documentElement.style.setProperty("--platform","#"+color);document.documentElement.style.setProperty("--soft","color-mix(in srgb,#"+color+" 9%,white)");$("#platformIcon").src=source?(slug==="xiaohongshu"?"https://www.xiaohongshu.com/favicon.ico":"https://cdn.simpleicons.org/"+slug+"/"+color):"https://cdn.simpleicons.org/link/8390a3";$("#platformMessage").textContent=source?"Detected platform · "+name:"Platform will be detected automatically";$("#urlShell").classList.toggle("has-platform",!!source)}
-$("#mediaUrl").addEventListener("input",()=>{const raw=$("#mediaUrl").value.trim();if(!raw){paint(null);$("#result").classList.remove("show");return}try{paint(identify(new URL(raw).hostname))}catch{paint(null)}});
-document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));mode=b.dataset.mode}));
-document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.platform;const source=Object.values(sources).find(v=>v[0]===name);if(source)paint(source);$("#mediaUrl").placeholder="Paste a public "+name+" link";$("#mediaUrl").focus();$("#platformMessage").textContent=name+" selected · paste its public link to verify the domain";}));
+function paint(source){const [name,slug,color]=source||["Unknown source","link","8790a0"];document.documentElement.style.setProperty("--platform","#"+color);document.documentElement.style.setProperty("--soft","color-mix(in srgb,#"+color+" 9%,white)");$("#platformIcon").src=source?(slug==="xiaohongshu"?"https://www.xiaohongshu.com/favicon.ico":"https://cdn.simpleicons.org/"+slug+"/"+color):"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238390a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E";$("#platformMessage").textContent=source?"Detected platform · "+name:"Platform will be detected automatically";$("#urlShell").classList.toggle("has-platform",!!source)}
+function showResult(icon,title,text){$("#result").classList.add("show");$("#resultIcon").textContent=icon;$("#resultTitle").textContent=title;$("#resultText").textContent=text}
+function formatDuration(sec){if(!Number.isFinite(Number(sec))||Number(sec)<=0)return"";const s=Math.round(Number(sec)),m=Math.floor(s/60),r=s%60,h=Math.floor(m/60);return h?h+":"+String(m%60).padStart(2,"0")+":"+String(r).padStart(2,"0"):m+":"+String(r).padStart(2,"0")}
+function switchResultTab(name){document.querySelectorAll("[data-result-tab]").forEach(b=>{const active=b.dataset.resultTab===name;b.classList.toggle("active",active);b.setAttribute("aria-selected",active?"true":"false")});["download","transcript","summary","hashtags"].forEach(id=>{$("#tab-"+id).hidden=id!==name})}
+document.querySelectorAll("[data-result-tab]").forEach(b=>b.addEventListener("click",()=>switchResultTab(b.dataset.resultTab)));
+$("#mediaUrl").addEventListener("input",()=>{const raw=$("#mediaUrl").value.trim();if(!raw){paint(null);$("#result").classList.remove("show");$("#studioWorkspace").hidden=true;return}try{paint(identify(new URL(raw).hostname))}catch{paint(null)}});
+$("#mediaUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#inspectBtn").click()}});
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));mode=b.dataset.mode;if(mode==="audio")selectedFormat="Audio · MP3";else selectedFormat="Original quality"}));
+document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.platform;const source=Object.values(sources).find(v=>v[0]===name);if(source)paint(source);$("#mediaUrl").placeholder="Paste a public "+name+" link";$("#mediaUrl").focus();$("#platformMessage").textContent=name+" selected · paste its public link to verify the domain"}));
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".platform-item").forEach(x=>x.hidden=b.dataset.filter!=="all"&&x.dataset.category!==b.dataset.filter)}));
-$("#inspectBtn").addEventListener("click",()=>{const raw=$("#mediaUrl").value.trim(),box=$("#result");box.classList.add("show");$("#qualityGate").hidden=true;if(!raw){$("#resultTitle").textContent="Add a public link to continue";$("#resultText").textContent="Paste the original HTTPS page address in the field above.";return}let u;try{u=new URL(raw)}catch{$("#resultTitle").textContent="This address doesn’t look right";$("#resultText").textContent="Check the URL and try again.";return}if(u.protocol!=="https:"||u.username||u.password){$("#resultTitle").textContent="Use a standard HTTPS page link";$("#resultText").textContent="Do not include account details or credentials in the address.";return}const source=identify(u.hostname);paint(source);$("#resultTitle").textContent=source?"Source identified · "+source[0]:"Platform not recognised";$("#resultText").textContent="This confirms the link’s domain only. The public media-fetch service is not connected to this visitor flow yet, so no file has been fetched and no quality options are being shown. Quality choices will appear only after a real successful fetch."});
+async function apiFetch(path,opts={}){const base=apiBase||"";const res=await fetch(base+path,{...opts,headers:{"Content-Type":"application/json",Accept:"application/json",...(opts.headers||{})}});const data=await res.json().catch(()=>({error:"invalid_response"}));if(!res.ok)throw new Error(data.message||data.error||("HTTP "+res.status));return data}
+function renderStudio(data,url,source){
+  currentUrl=url;$("#studioWorkspace").hidden=false;$("#downloadProgress").hidden=true;$("#downloadFileLink").hidden=true;
+  $("#transcriptBox").hidden=true;$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;lastTranscript=null;
+  $("#summaryText").hidden=true;$("#summaryBullets").hidden=true;$("#visualBox").hidden=true;$("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;$("#hashtagChips").replaceChildren();$("#copyHashtagsBtn").disabled=true;lastHashtags=[];
+  const meta=data.metadata||{};const thumb=$("#mediaThumb");
+  let safeThumb="";try{if(typeof meta.thumbnail==="string"&&new URL(meta.thumbnail).protocol==="https:")safeThumb=meta.thumbnail}catch{}
+  if(safeThumb){thumb.src=safeThumb;thumb.hidden=false}else{thumb.hidden=true;thumb.removeAttribute("src")}
+  $("#metaPlatform").textContent=data.platform||(source?source[0]:"Public Link");
+  $("#metaSource").textContent=data.metadataSource&&data.metadataSource!=="none"?("Source: "+data.metadataSource):"Domain verified";
+  $("#metaTitle").textContent=meta.title||(source?source[0]+" link ready":"Public media link");
+  const parts=[];if(meta.author)parts.push(meta.author);const dur=formatDuration(meta.durationSeconds);if(dur)parts.push(dur);$("#metaSub").textContent=parts.join(" · ")||url;
+  const opts=$("#qualityOptions");opts.replaceChildren();
+  const canDownload=Boolean(data.downloadSupported);
+  if(canDownload){
+    const discovered=Array.isArray(meta.presets)&&meta.presets.length?meta.presets:["Original quality","1080p","720p","Audio · MP3"];
+    const presets=mode==="audio"&&discovered.includes("Audio · MP3")?["Audio · MP3",...discovered.filter(p=>p!=="Audio · MP3")]:discovered;
+    presets.forEach((p,idx)=>{const btn=document.createElement("button");btn.type="button";btn.className="format-button"+(idx===0?" active":"");btn.textContent=p;btn.addEventListener("click",()=>{opts.querySelectorAll("button").forEach(x=>x.classList.remove("active"));btn.classList.add("active");selectedFormat=p});opts.append(btn)});
+    selectedFormat=presets[0];$("#downloadNote").textContent="Select an output format and confirm rights below to start processing.";$("#rightsBox").hidden=false;$("#startDownloadBtn").hidden=false;
+  }else{
+    $("#downloadNote").textContent=data.inspected?"Metadata retrieved. Media file download is unavailable until the isolated media engine and R2 storage are connected for this platform.":"This platform link was verified, but the live media extraction engine is not connected yet. No file can be downloaded.";
+    $("#rightsBox").hidden=true;$("#startDownloadBtn").hidden=true;
+  }
+  if(mode==="details")switchResultTab("summary");else switchResultTab("download");
+}
+$("#inspectBtn").addEventListener("click",async()=>{
+  const raw=$("#mediaUrl").value.trim();$("#studioWorkspace").hidden=true;
+  if(!raw){showResult("!","Add a public link to continue","Paste the original HTTPS page address in the field above.");return}
+  let u;try{u=new URL(raw)}catch{showResult("!","This address doesn’t look right","Check the URL and try again.");return}
+  if(u.protocol!=="https:"||u.username||u.password){showResult("!","Use a standard HTTPS page link","Do not include account details or credentials in the address.");return}
+  const source=identify(u.hostname);paint(source);
+  $("#inspectBtn").disabled=true;showResult("…","Inspecting link…","Checking platform and retrieving public metadata.");
+  try{
+    const data=await apiFetch("/api/v1/public/inspect",{method:"POST",body:JSON.stringify({url:raw})});
+    showResult(data.inspected?"✓":"i",data.inspected?("Metadata loaded · "+data.platform):("Source identified · "+data.platform),data.inspected?"Review available options in the tabs below.":(data.message||"Domain verified."));
+    renderStudio(data,raw,source);
+  }catch(err){
+    const msg=err&&err.message?err.message:"Backend API is not connected.";
+    showResult("i",source?"Source identified · "+source[0]:"Link checked",msg+" Domain recognition succeeded, but live API inspection is unavailable in this environment.");
+    renderStudio({inspected:false,platform:source?source[0]:"Public Link",metadataSource:"local",downloadSupported:false,metadata:{title:u.hostname+u.pathname}},raw,source);
+  }finally{$("#inspectBtn").disabled=false}
+});
+async function pollPublicJob(jobId,onUpdate,onDone,onFail){
+  for(let i=0;i<120;i++){
+    await new Promise(r=>setTimeout(r,1500));
+    const data=await apiFetch("/api/v1/public/jobs/"+encodeURIComponent(jobId));
+    onUpdate(data);
+    if(data.job.state==="succeeded"){onDone(data);return}
+    if(data.job.state==="failed"||data.job.state==="cancelled"){onFail(data);return}
+  }
+  onFail({job:{error_code:"poll_timeout_still_processing"}});
+}
+$("#startDownloadBtn").addEventListener("click",async()=>{
+  if(!$("#rightsConfirmPublic").checked){showResult("!","Rights confirmation required","Please confirm you own or have permission to process this public media.");return}
+  $("#downloadProgress").hidden=false;$("#downloadProgressBar").className="progress-fill";$("#downloadProgressBar").style.width="20%";$("#downloadProgressText").textContent="Submitting download job…";$("#startDownloadBtn").disabled=true;$("#downloadFileLink").hidden=true;
+  try{
+    const created=await apiFetch("/api/v1/public/jobs",{method:"POST",body:JSON.stringify({task:"download",publicMedia:true,rightsConfirmed:true,url:currentUrl,format:selectedFormat})});
+    $("#downloadProgressBar").style.width="35%";$("#downloadProgressText").textContent="Queued (job "+created.job.id.slice(0,8)+")…";
+    await pollPublicJob(created.job.id,d=>{
+      const active=(d.tasks||[]).find(t=>t.state==="running");
+      const doneCount=(d.tasks||[]).filter(t=>t.state==="succeeded").length;
+      const total=Math.max(1,(d.tasks||[]).length);
+      if(d.job.state==="running"){
+        const pct=Math.min(90,35+Math.round((doneCount/total)*55));
+        $("#downloadProgressBar").style.width=pct+"%";
+        $("#downloadProgressText").textContent=active?("Processing stage: "+active.agent_id+"…"):"Processing media…";
+      }
+    },d=>{
+      $("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("done");$("#downloadProgressText").textContent="Ready to save ("+(d.output?.file_name||"media")+")";
+      if(typeof d.downloadPath==="string"&&d.downloadPath.startsWith("/api/v1/public/jobs/")){$("#downloadFileLink").href=(apiBase||"")+d.downloadPath;$("#downloadFileLink").hidden=false}
+    },d=>{
+      $("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("error");$("#downloadProgressText").textContent=d.job?.error_code==="poll_timeout_still_processing"?"Still processing or timed out while polling. Check again shortly.":"Unavailable: "+(d.job?.error_code||"processing_failed");
+    });
+  }catch(err){$("#downloadProgressBar").style.width="100%";$("#downloadProgressBar").classList.add("error");$("#downloadProgressText").textContent=err.message}finally{$("#startDownloadBtn").disabled=false}
+});
+$("#startTranscriptBtn").addEventListener("click",async()=>{
+  if(!$("#rightsConfirmTranscript").checked){$("#transcriptNote").textContent="Confirm public media rights above before generating a transcript.";return}
+  $("#startTranscriptBtn").disabled=true;$("#transcriptNote").textContent="Running transcription job…";
+  try{
+    const created=await apiFetch("/api/v1/public/jobs",{method:"POST",body:JSON.stringify({task:"transcribe",publicMedia:true,rightsConfirmed:true,url:currentUrl})});
+    const check=async d=>{
+      const t=d.result&&d.result.transcript;
+      if(t&&t.available){lastTranscript=t;$("#transcriptBox").textContent=t.text;$("#transcriptBox").hidden=false;$("#exportSrtBtn").disabled=!t.srt;$("#exportVttBtn").disabled=!t.vtt;$("#transcriptNote").textContent="Transcript ready ("+t.provider+").";}
+      else{$("#transcriptNote").textContent=(t&&t.message)||("Transcription unavailable: "+(d.job?.error_code||"provider_not_configured"));}
+    };
+    await pollPublicJob(created.job.id,()=>{},check,check);
+  }catch(err){$("#transcriptNote").textContent=err.message}finally{$("#startTranscriptBtn").disabled=false}
+});
+function downloadTextFile(name,content,mime){const blob=new Blob([content],{type:mime});const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000)}
+$("#exportSrtBtn").addEventListener("click",()=>{if(lastTranscript&&lastTranscript.srt)downloadTextFile("uvids-transcript.srt",lastTranscript.srt,"application/x-subrip")});
+$("#exportVttBtn").addEventListener("click",()=>{if(lastTranscript&&lastTranscript.vtt)downloadTextFile("uvids-transcript.vtt",lastTranscript.vtt,"text/vtt")});
+$("#startSummaryBtn").addEventListener("click",async()=>{
+  if(!$("#rightsConfirmSummary").checked){$("#summaryNote").textContent="Confirm public media rights above before generating a summary and hashtags.";return}
+  $("#startSummaryBtn").disabled=true;$("#summaryNote").textContent="Generating creator summary & hashtags…";
+  $("#visualBox").hidden=true;$("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;
+  if(lastTranscript&&lastTranscript._source==="creator_pack"){lastTranscript=null;$("#transcriptBox").hidden=true;$("#transcriptBox").textContent="";$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;$("#transcriptNote").textContent="Generate a speech-to-text transcript with SRT and VTT caption export when a transcription provider is connected.";}
+  try{
+    const created=await apiFetch("/api/v1/public/jobs",{method:"POST",body:JSON.stringify({task:"creator_pack",publicMedia:true,rightsConfirmed:true,url:currentUrl})});
+    const handle=d=>{
+      const pack=d.result&&d.result.creatorPack;
+      const t=d.result&&d.result.transcript;
+      const v=d.result&&d.result.visual;
+      if(t&&t.available){lastTranscript={...t,_source:"creator_pack"};$("#transcriptBox").textContent=t.text;$("#transcriptBox").hidden=false;$("#exportSrtBtn").disabled=!t.srt;$("#exportVttBtn").disabled=!t.vtt;$("#transcriptNote").textContent="Transcript ready ("+t.provider+").";}
+      if(pack&&pack.available){
+        const transcriptTag=pack.usedTranscript?" Transcript excerpt included.":" No transcript used in summary.";
+        const summaryPrefix=pack.provider==="ai-api"?"AI summary generated via connected AI provider.":(pack.providerConfigured?"Metadata summary only (AI provider unavailable — deterministic metadata fallback).":"Metadata summary only (no AI provider connected — deterministic metadata fields).");
+        $("#summaryNote").textContent=summaryPrefix+transcriptTag;
+        $("#summaryText").textContent=pack.summary||"";$("#summaryText").hidden=!pack.summary;
+        const ul=$("#summaryBullets");ul.replaceChildren();(pack.bullets||[]).forEach(b=>{const li=document.createElement("li");li.textContent=b;ul.append(li)});ul.hidden=!(pack.bullets&&pack.bullets.length);
+        lastHashtags=pack.hashtags||[];const chips=$("#hashtagChips");chips.replaceChildren();lastHashtags.forEach(tag=>{const btn=document.createElement("button");btn.type="button";btn.className="hashtag-chip";btn.textContent=tag;btn.addEventListener("click",()=>{navigator.clipboard?.writeText(tag)});chips.append(btn)});
+        $("#copyHashtagsBtn").disabled=!lastHashtags.length;$("#hashtagsNote").textContent=lastHashtags.length?"Click any hashtag to copy, or copy all below.":"No hashtags returned.";
+      }else{$("#summaryNote").textContent=(pack&&pack.message)||("Unavailable: "+(d.job?.error_code||"ai_provider_not_configured"));}
+      if(v){
+        $("#visualBox").hidden=false;
+        if(v.available){
+          const label=v.provider==="ai-api"?"AI text-only visual brief (pixels not inspected)":(v.providerConfigured?"Deterministic metadata visual notes (AI unavailable; pixels not inspected)":"Deterministic metadata visual notes (no AI model called; pixels not inspected)");
+          const cap=v.capability?" ["+v.capability+"]":"";
+          $("#visualNote").textContent=label+cap+": "+(v.visualNotes||"");
+          if(v.altText){$("#visualAltText").textContent="Suggested alt-text: "+v.altText;$("#visualAltText").hidden=false;}else{$("#visualAltText").hidden=true;}
+          const cul=$("#visualConcepts");cul.replaceChildren();(v.concepts||[]).forEach(c=>{const li=document.createElement("li");li.textContent=c;cul.append(li)});cul.hidden=!(v.concepts&&v.concepts.length);
+        }else{
+          $("#visualNote").textContent=v.message||("Visual insights unavailable: "+(v.reason||"visual_metadata_unavailable"));
+          $("#visualAltText").hidden=true;$("#visualConcepts").hidden=true;
+        }
+      }
+    };
+    await pollPublicJob(created.job.id,()=>{},handle,handle);
+  }catch(err){$("#summaryNote").textContent=err.message}finally{$("#startSummaryBtn").disabled=false}
+});
+$("#copyHashtagsBtn").addEventListener("click",async()=>{if(lastHashtags.length&&navigator.clipboard){await navigator.clipboard.writeText(lastHashtags.join(" "));$("#copyHashtagsBtn").textContent="Copied!";setTimeout(()=>{$("#copyHashtagsBtn").textContent="Copy all hashtags"},1500)}});
 const thoughts=[["Well done is better than well said.","Benjamin Franklin"],["Lost time is never found again.","Benjamin Franklin"],["Energy and persistence conquer all things.","Benjamin Franklin"],["Diligence is the mother of good luck.","Benjamin Franklin"],["By failing to prepare, you are preparing to fail.","Benjamin Franklin"]];
 const now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000),thought=thoughts[((day%thoughts.length)+thoughts.length)%thoughts.length];$("#dailyQuote").textContent=thought[0];$("#dailyAuthor").textContent="— "+thought[1];$("#thoughtDate").textContent=now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
-const apiBase=document.documentElement.dataset.apiBase||"";if(apiBase){fetch(apiBase+"/api/v1/health",{headers:{Accept:"application/json"}}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(d.status!=="ok")throw Error();$("#apiDot").classList.add("live");$("#apiStatusText").textContent=d.mediaExecutionEnabled?"Service configured":"Link recognition"}).catch(()=>{$("#apiStatusText").textContent="Service unavailable"})}
+if(apiBase){fetch(apiBase+"/api/v1/health",{headers:{Accept:"application/json"}}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(d.status!=="ok")throw Error();$("#apiDot").classList.add("live");$("#apiStatusText").textContent=d.mediaExecutionEnabled?"Service configured":"Link recognition"}).catch(()=>{$("#apiStatusText").textContent="Service unavailable"})}
 </script></body></html>

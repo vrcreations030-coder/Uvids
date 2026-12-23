@@ -1,88 +1,56 @@
 # Uvids PRO — Project Status
 
-Last updated: 2026-12-10 (guarded staged Worker + static Pages deployment prepared)
+Last updated: 2026-12-22 (release/uvids-pro-p0 — P0 + P1 studio release ready for owner review)
 
-## Verified milestone
+## Completed
 
-- GitHub repository: `vrcreations030-coder/Uvids`, branch `main`.
-- Latest verified CI runs before the Pages workflow addition: `48555997418` and `48556009035` — both successful after private-network engine URL hardening.
-- Automated validation: 58/58 Worker tests passed; Worker syntax passed; all D1 migrations validated with SQLite; Wrangler binding template and production deployment preflight self-test passed; workspace/admin frontend scripts passed syntax checks; 18/18 isolated engine tests passed; Docker Compose config validated and isolated engine image built successfully.
-- Deployment preflight now rejects zero UUIDs for D1, missing Queue/DLQ bindings, incomplete retry policy, non-standard HTTPS origins, trailing slash on APP_ORIGIN, and secrets accidentally placed in vars.
-- Migration validation checks 18 required tables, 21 seeded platform IDs, key columns, and required indexes.
-- These checks validate repository code, not a live Cloudflare deployment.
+- [x] **Branch & Patch Audit**: Verified `vrcreations030-coder/Uvids` repository access; confirmed patch `03e7dd8` is not present in git history; created clean release branch `release/uvids-pro-p0` without rewriting existing production code or migrations.
+- [x] **White/Blue Studio Frontend (`index.html`, `site.css`, `_headers`)**:
+  - Restored the premium white/blue studio design while preserving the original Uvids gold/navy emblem lockup.
+  - Added automatic platform detection across 22 platforms (including YouTube, Instagram, Facebook, X/Twitter, TikTok, RedNote) with inline SVG fallbacks for link/LinkedIn icons (eliminating 404s).
+  - Built the interactive Studio Result Workspace with **Download**, **Transcript**, **Summary**, and **Hashtags** tabs, metadata preview (thumbnail, title, author, duration), rights confirmation gate, real job progress bar, `.SRT` / `.VTT` export, and one-click hashtag copying.
+  - Verified mobile-first layout (`390x844`) and desktop layout (`1280x712`) in browser QA with zero page-level horizontal overflow.
+- [x] **Public & Rate-Limited Worker API (`worker/src/index.js`, `worker/src/ai-toolkit.js`)**:
+  - Added `POST /api/v1/public/inspect` with D1/memory rate limiting, strict HTTPS/SSRF validation, isolated-engine routing when configured, and real public oEmbed (YouTube, Vimeo, SoundCloud) + direct media `HEAD` metadata fallback.
+  - Added `POST /api/v1/public/jobs`, `GET /api/v1/public/jobs/:id`, and `GET /api/v1/public/jobs/:id/download` with rights confirmation enforcement and honest unavailable states (no fake download buttons).
+  - Implemented `transcribe` (Whisper-compatible provider + SRT/VTT formatter + honest unavailable fallback) and `creator_pack` (AI chat provider + deterministic metadata-based summary/hashtags fallback).
+- [x] **Database & Migrations (`worker/migrations/0007_rednote_and_rate_limits.sql`)**:
+  - Added `rednote` (`xiaohongshu.com`, `xhslink.com`) to `platform_registry` (22 seeded platforms total) and created `rate_limits` table (19 required tables total).
+- [x] **Isolated Media Engine (`engine/server.py`)**:
+  - Added accurate MIME type mapping (`video/mp4`, `audio/mpeg`, `video/webm`, `audio/mp4`, etc.) for downloads.
+  - Added `ffmpegInstalled` check to `/health` and sanitized `author` (uploader/channel) + HTTPS `thumbnail` to `/v1/inspect`.
+- [x] **Admin Job & Error Monitoring (`admin.html`, `/api/v1/ops/jobs`, `/api/v1/ops/errors`)**:
+  - Added protected recent jobs list and error logs viewer (failed jobs, security policy vetoes, provider health errors).
 
-## Owner and named agent roster
-- Owner & Founder: Veer Singh.
-- BHOOPENDRA PATEL: Master Commander.
-- Payal Shrivas: Platform Intelligence.
-- Rishabh Shrivas: Media Extraction.
-- Kanishta Chaudhary: Secretary & Operations; hourly report ownership and escalation.
-- Ashish Awasthi: Security & QA (independent policy veto).
-- Gopal Shukla: Media Processing.
-- Sachin Patel: Transcript AI.
-- Ankita Mishra: Creator Intelligence.
-- Nitesh Kumar: Thumbnail & Visual AI.
-- Vicky Shrivas: API Routing.
+## In progress
 
-These are product role assignments, not proof that independent AI agents or human accounts are running. Current orchestration is deterministic and provider/AI integrations remain gated.
+- [ ] Owner review and approval of PR from `release/uvids-pro-p0` into `main`.
 
-## Completed in source
-- [x] Five-minute outbox scheduler regression tests cover successful dispatch and queue-send failure accounting without losing pending jobs.
-- [x] Responsive warm-light Uvids workspace and PWA shell.
-- [x] Private admin console at `/admin.html`; bearer token is not persisted and is cleared on page exit.
-- [x] Worker API foundation with internal-only bearer auth and exact-origin CORS.
-- [x] Security Guardian policy gate; public-media and rights-confirmation attestations.
-- [x] Platform registry with 21 recognized platform IDs; catalog entries do not imply download support.
-- [x] D1 migrations for jobs, agent tasks/activity, provider/platform capability records, audit, reports, queue outbox, and private output metadata.
-- [x] Durable job creation, idempotency, cancellation of queued jobs, Queue dispatch/consumer, and fail-closed provider selection.
-- [x] Real task-stage status/activity persistence for the current inspect/download pipeline.
-- [x] Isolated Docker engine using yt-dlp and FFmpeg; fixed output presets, input allowlist, DNS public-address check, standard HTTPS port enforcement, no cookies/netrc, rights confirmation, output/time limits.
-- [x] Fixed metadata inspection validation so inspection no longer requires a download preset or download-rights attestation; added regression coverage.
-- [x] Worker accepts only a clean HTTPS engine origin on the standard port (no embedded credentials, custom path, query, or fragment) across health, job, and direct-inspection routes.
-- [x] Added a production Wrangler preflight validator for D1 UUID, R2, Queue/DLQ, exact HTTPS origins, Cron bindings, and secret separation; CI self-tests the validator.
-- [x] Engine bounds provider metadata response size and sanitizes title, extractor, duration, and format fields before returning inspection results.
-- [x] Private R2 output metadata and authenticated download proxy with 24-hour expiry/cleanup path.
-- [x] Admin capability attestation endpoint and engine health recording.
-- [x] Admin hourly operations-report viewer and streaming file-save path where browser support exists.
-- [x] Five-minute engine health check; provider routing and readiness fail closed when the last health check is older than ten minutes, using SQLite-normalized ISO timestamp comparisons.
-- [x] Persist job-level error codes and expose them in the admin job detail; queue failure regression test added.
-- [x] Bounded retry handling for transient engine HTTP failures/timeouts, audit events for retry scheduling, and regression coverage for duplicate Queue delivery.
-- [x] Engine allowlist/DNS regression tests cover suffix-confusion and mixed public/private DNS answers; pull-request CI also runs isolated-engine tests.
-- [x] Worker independently validates media MIME type and Content-Length, caps bytes while streaming to private R2, verifies stored size, and deletes incomplete/invalid objects; output-guard regression tests added.
-- [x] Hardened isolated-engine Compose profile, safe environment template, local-secret ignore rules, and Docker build-context exclusions; CI validates Compose and builds the engine image.
-- [x] Admin page marked noindex; deployment guide requires Cloudflare Access on the static admin route.
-- [x] Hourly deterministic operations report and CI workflow.
-- [x] Security, API, admin, and deployment documentation.
-- [x] Added a manually triggered production Worker deployment workflow: requires the explicit `DEPLOY` confirmation, production environment, config preflight, remote D1 migrations, then Worker deploy; never runs on push.
-- [x] Added a separate manually triggered Cloudflare Pages workflow; stages only static runtime files, injects a validated Worker API origin, and excludes Worker/engine/docs; requires an existing Pages project name and explicit `DEPLOY` confirmation.
-- [x] Added a safe static-artifact builder and CI tests; no backend or engine source is uploaded to Pages.
-- [x] Worker deployment preflight supports a staged API-only release with no engine URL; media execution remains disabled until the protected engine is connected.
+## Blocked (Infrastructure / External)
 
-## Not deployed / not yet production-ready
+- **GitHub Push 403**: `git push -u origin release/uvids-pro-p0` returns HTTP 403 (`Permission to vrcreations030-coder/Uvids.git denied`) because the VM's scoped GitHub token lacks write scope on this unattached repository. Verified `uvids-pro-p0.patch` and `uvids-pro-p0.bundle` artifacts have been generated for immediate owner push.
+- **Cloudflare Resources**: D1 database (`YOUR_REAL_D1_DATABASE_ID` in `worker/wrangler.toml`), R2 bucket (`uvids-private-media`), Queues (`uvids-media-jobs`, `uvids-media-dlq`), and Worker secrets (`ADMIN_API_TOKEN`, `APP_ORIGIN`) are not yet provisioned in Cloudflare. See `docs/INFRASTRUCTURE_CHECKLIST.md`.
+- **Isolated Media Engine Host**: `MEDIA_ENGINE_URL` and `MEDIA_ENGINE_TOKEN` are not yet hosted/connected with an outbound egress firewall. Until hosted, real video/audio file downloads from YouTube/Instagram/Facebook/X/RedNote remain disabled and fail closed.
+- **AI Provider Keys**: `AI_API_BASE` and `AI_API_KEY` (for Whisper transcription & LLM summarization) are not configured; transcription reports an honest unavailable message and creator pack explicitly labels its output as metadata-derived (not AI).
 
-- [ ] Cloudflare D1, R2, Queues, Worker variables/secrets, and Cron resources have not been created or connected.
-- [ ] The isolated media engine has not been hosted or connected to the Worker.
-- [ ] Host/network egress firewall is not deployed. This is mandatory before production engine use because extractors may follow redirects/CDN hosts.
-- [ ] No platform capability has been reviewed and registered; therefore provider routing should return no eligible provider by default.
-- [ ] No independent LLM agents are running. Agent activity currently represents deterministic pipeline stages; transcript, creator-pack, and visual agents are not connected.
-- [ ] No public anonymous job submission or public developer API. The initial access model remains internal/admin-only.
-- [ ] No full user sessions/RBAC, global rate limits, per-user quotas, or abuse monitoring.
-- [ ] No live end-to-end media download has been performed.
+## Pending
 
-## Next steps
-
-1. Create the Cloudflare D1 database, R2 bucket, media Queue, and dead-letter Queue; record the real D1 ID.
-2. Create/confirm the Cloudflare Pages project so its exact `.pages.dev` origin is known; configure GitHub `production` environment secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and variables (`CLOUDFLARE_PAGES_PROJECT_NAME`, `UVIDS_API_BASE`).
-3. Populate `worker/wrangler.toml` from the example with the real D1 ID, bindings, and `APP_ORIGIN`. `MEDIA_ENGINE_URL` can be omitted for the first API-only deployment.
-4. Set `ADMIN_API_TOKEN` as a Cloudflare Worker secret; run **Actions → Deploy Uvids Worker → Run workflow** and type `DEPLOY`.
-5. Run **Actions → Deploy Uvids Static Studio → Run workflow** and type `DEPLOY`; then protect `/admin.html` with Cloudflare Access.
-6. Host the Docker engine on dedicated compute with protected HTTPS ingress and strict outbound egress firewall; then add `MEDIA_ENGINE_URL` and matching `MEDIA_ENGINE_TOKEN`, and redeploy the Worker.
-7. Register only individually reviewed platform/operation/format capabilities and run controlled inspection, authorized-download, private-output, expiry, retry, and failure-path tests.
-8. Only after these gates pass, connect transcript/creator/visual providers and decide whether to enable public user access.
+- [ ] Push `release/uvids-pro-p0` (or apply `uvids-pro-p0.patch` / `uvids-pro-p0.bundle`) and merge PR into `main` with owner approval.
+- [ ] Run GitHub Actions `Deploy Uvids Worker` and `Deploy Uvids Static Studio` after owner provisions Cloudflare resources.
+- [ ] Protect `/admin.html` with Cloudflare Access in production.
 
 ## Last checkpoint
 
-- Latest verified CI run: `48568609179` successful (includes Worker tests, migration/config validation, both manual deployment workflow guards, Pages artifact self-test, frontend checks, Docker build, and engine tests).
-- Last verified automated counts: 58 Worker tests, 18 engine tests, 18 required migration tables, and 21 seeded platform IDs; Wrangler template/preflight, both deployment workflow guards, static Pages artifact self-test, Compose validation, and Docker image build passed.
-- Latest deployment prep: manual Worker and static Pages workflows are guarded by exact `DEPLOY` confirmation and production environment. API-only first deployment is supported; media execution remains off until engine setup.
-- Next milestone is infrastructure-backed end-to-end verification; this requires real Cloudflare resources and a protected engine host. No production deployment or paid resource has been created.
+- **Date**: 2026-12-22
+- **Branch**: `release/uvids-pro-p0`
+- **Next task**: Owner push/PR merge and Cloudflare D1/R2/Queue provisioning (`docs/INFRASTRUCTURE_CHECKLIST.md`).
+
+## Test results
+
+- **Worker unit tests (`node --test worker/test/*.test.js`)**: 65/65 passed (includes all 22 platform URL detection cases).
+- **Worker syntax (`node --check`)**: Passed (`src/index.js`, `src/ai-toolkit.js`).
+- **D1 Migrations (`worker/test/check_migrations.py`)**: Passed (19 required tables, 22 seeded platforms).
+- **Wrangler & Deployment Preflight (`check_wrangler_config.py`, `deployment_preflight.py --self-test`, `check_deploy_workflow.py`, `check_pages_deploy_workflow.py`)**: All passed.
+- **Frontend & Static Security (`check_frontend.py`, `prepare_pages.py --self-test`)**: Passed.
+- **Isolated Engine (`python3 -m unittest discover -s engine -p 'test_*.py' -v`)**: 20/20 passed.
+- **Local API + Browser QA**: Verified `POST /api/v1/public/inspect` (200 OK, real YouTube oEmbed metadata), `POST /api/v1/public/jobs` (201 Created, `creator_pack`), `GET /api/v1/public/jobs/:id` (200 OK, `succeeded`), and desktop (`1280x712`) + mobile (`390x844`) responsive rendering.

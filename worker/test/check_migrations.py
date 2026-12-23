@@ -14,6 +14,7 @@ required = {
     "agent_activity_logs", "security_events", "usage_analytics",
     "cost_records", "storage_retention_records", "hourly_reports",
     "system_settings", "job_dispatch_outbox", "media_job_results", "media_outputs",
+    "rate_limits",
 }
 found = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 missing = required - found
@@ -25,8 +26,8 @@ job_columns = {row[1] for row in db.execute("PRAGMA table_info(media_jobs)")}
 if "error_code" not in job_columns:
     raise SystemExit("Missing media_jobs.error_code column")
 
-if platform_count != 21:
-    raise SystemExit(f"Expected exactly 21 seeded platform IDs, got {platform_count}")
+if platform_count != 22:
+    raise SystemExit(f"Expected exactly 22 seeded platform IDs, got {platform_count}")
 
 required_columns = {
     "media_jobs": {"id", "task_type", "state", "request_json", "policy_code", "idempotency_key", "error_code", "created_at", "updated_at"},

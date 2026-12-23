@@ -303,8 +303,51 @@ test("provider route API returns only healthy, terms-reviewed exact capabilities
   assert.ok(sqlStatements[0].includes("JOIN platform_capabilities"));
   assert.ok(sqlStatements[0].includes("pc.status = 'eligible'"));
   assert.ok(sqlStatements[0].includes("pc.verified_at IS NOT NULL"));
-  assert.ok(sqlStatements[0].includes("p.last_health_at >= datetime('now', '-10 minutes')"));
+  assert.ok(sqlStatements[0].includes("datetime(p.last_health_at) >= datetime('now', '-10 minutes')"));
   assert.equal(body.selected.id, "official-a");
+  assert.deepEqual(body.failoverCandidates, []);
+});
+
+test("provider route SQL rejects expired same-day ISO health records and accepts fresh ones", async () => {
+  const now = Date.now();
+  const expiredIso = new Date(now - 20 * 60 * 1000).toISOString();
+  const freshIso = new Date(now - 2 * 60 * 1000).toISOString();
+  const cutoffMs = now - 10 * 60 * 1000;
+  const candidateRows = [
+    {
+      provider_id: "stale-engine", display_name: "Stale Engine", adapter_key: "uvids-isolated-engine",
+      provider_status: "healthy", terms_reviewed_at: "2026-12-01T00:00:00.000Z", last_health_at: expiredIso,
+      platform_id: "youtube", operation: "inspect", access_mode: "public_page", format: "metadata",
+      capability_status: "eligible", verified_at: "2026-12-01T00:00:00.000Z", latency_ms: 10
+    },
+    {
+      provider_id: "fresh-engine", display_name: "Fresh Engine", adapter_key: "uvids-isolated-engine",
+      provider_status: "healthy", terms_reviewed_at: "2026-12-01T00:00:00.000Z", last_health_at: freshIso,
+      platform_id: "youtube", operation: "inspect", access_mode: "public_page", format: "metadata",
+      capability_status: "eligible", verified_at: "2026-12-01T00:00:00.000Z", latency_ms: 20
+    }
+  ];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async all() {
+          // Enforce the SQL predicate datetime(p.last_health_at) >= datetime('now', '-10 minutes')
+          assert.ok(sql.includes("datetime(p.last_health_at) >= datetime('now', '-10 minutes')"));
+          return { results: candidateRows.filter(r => Date.parse(r.last_health_at) >= cutoffMs) };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(new Request("https://api.example/api/v1/providers/route", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ platformId: "youtube", operation: "inspect", accessMode: "public_page", format: "metadata" })
+  }), { ...env, DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.eligible, true);
+  assert.equal(body.selected.id, "fresh-engine");
   assert.deepEqual(body.failoverCandidates, []);
 });
 
