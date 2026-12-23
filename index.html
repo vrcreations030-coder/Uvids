@@ -119,7 +119,7 @@ $("#mediaUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefau
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));mode=b.dataset.mode;if(mode==="audio")selectedFormat="Audio · MP3";else selectedFormat="Original quality"}));
 document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.platform;const source=Object.values(sources).find(v=>v[0]===name);if(source)paint(source);$("#mediaUrl").placeholder="Paste a public "+name+" link";$("#mediaUrl").focus();$("#platformMessage").textContent=name+" selected · paste its public link to verify the domain"}));
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".platform-item").forEach(x=>x.hidden=b.dataset.filter!=="all"&&x.dataset.category!==b.dataset.filter)}));
-async function apiFetch(path,opts={}){const base=apiBase||"";const res=await fetch(base+path,{...opts,headers:{"Content-Type":"application/json",Accept:"application/json",...(opts.headers||{})}});const data=await res.json().catch(()=>({error:"invalid_response"}));if(!res.ok)throw new Error(data.message||data.error||("HTTP "+res.status));return data}
+async function apiFetch(path,opts={}){if(!apiBase)throw new Error("Backend API is not connected yet.");const res=await fetch(apiBase+path,{...opts,headers:{"Content-Type":"application/json",Accept:"application/json",...(opts.headers||{})}});const data=await res.json().catch(()=>({error:"invalid_response"}));if(!res.ok)throw new Error(data.message||data.error||("HTTP "+res.status));return data}
 function renderStudio(data,url,source){
   currentUrl=url;$("#studioWorkspace").hidden=false;$("#downloadProgress").hidden=true;$("#downloadFileLink").hidden=true;
   $("#transcriptBox").hidden=true;$("#exportSrtBtn").disabled=true;$("#exportVttBtn").disabled=true;lastTranscript=null;
@@ -150,6 +150,11 @@ $("#inspectBtn").addEventListener("click",async()=>{
   let u;try{u=new URL(raw)}catch{showResult("!","This address doesn’t look right","Check the URL and try again.");return}
   if(u.protocol!=="https:"||u.username||u.password){showResult("!","Use a standard HTTPS page link","Do not include account details or credentials in the address.");return}
   const source=identify(u.hostname);paint(source);
+  if(!apiBase){
+    showResult("i",source?"Source identified · "+source[0]:"Link checked","Domain recognition succeeded, but the backend API is not connected in this environment yet.");
+    renderStudio({inspected:false,platform:source?source[0]:"Public Link",metadataSource:"local",downloadSupported:false,metadata:{title:u.hostname+u.pathname}},raw,source);
+    return;
+  }
   $("#inspectBtn").disabled=true;showResult("…","Inspecting link…","Checking platform and retrieving public metadata.");
   try{
     const data=await apiFetch("/api/v1/public/inspect",{method:"POST",body:JSON.stringify({url:raw})});

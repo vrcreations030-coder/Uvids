@@ -2,30 +2,40 @@ name = "uvids-pro-api"
 main = "src/index.js"
 compatibility_date = "2026-12-10"
 
-# Set APP_ORIGIN as a deployment variable and ADMIN_API_TOKEN as a secret.
-# Do not commit real tokens or provider credentials.
+[vars]
+APP_ORIGIN = "https://uvids.pages.dev"
+MAX_MEDIA_OUTPUT_BYTES = "1073741824"
+CF_ACCESS_TEAM_DOMAIN = "cool-lake-62ba.cloudflareaccess.com"
+CF_ACCESS_AUD = "b42661e9626d25391c50dfb256c1ad1b115c09b9c06ffcb0af8a4378863a3efa"
+CF_ACCESS_ALLOWED_EMAILS = "vrcreations030@gmail.com"
 
-# Before enabling job persistence, create a D1 database and replace the placeholders:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "uvids-pro"
-# database_id = "YOUR_REAL_D1_DATABASE_ID"
-# migrations_dir = "migrations"
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "uvids-pro"
+database_id = "e0cbe132-77ab-4573-8e7d-563b91cfce06"
+migrations_dir = "migrations"
 
 [triggers]
 crons = ["*/5 * * * *", "0 * * * *"]
 
-# Create these resources in the same Cloudflare account before uncommenting.
+# R2 bucket is BLOCKED until owner enables R2 in Cloudflare Dashboard (HTTP 403 code 10042).
 # [[r2_buckets]]
 # binding = "MEDIA_BUCKET"
 # bucket_name = "uvids-private-media"
-#
-# [[queues.producers]]
-# binding = "MEDIA_JOBS_QUEUE"
-# queue = "uvids-media-jobs"
-#
-# [[queues.consumers]]
-# queue = "uvids-media-jobs"
-# max_batch_size = 5
-# max_retries = 3
-# dead_letter_queue = "uvids-media-dlq"
+
+[[queues.producers]]
+binding = "MEDIA_JOBS_QUEUE"
+queue = "uvids-media-jobs"
+
+[[queues.consumers]]
+queue = "uvids-media-jobs"
+max_batch_size = 5
+max_retries = 3
+dead_letter_queue = "uvids-media-dlq"
+
