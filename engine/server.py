@@ -379,6 +379,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
@@ -513,6 +515,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("X-Uvids-QA", qa["qaStatus"])
                 self.send_header("X-Uvids-Media-Summary", qa_summary)
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.end_headers()
                 try:
                     with file_path.open("rb") as handle:
@@ -530,7 +534,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if not ENGINE_TOKEN:
-        raise SystemExit("UVIDS_ENGINE_TOKEN must be configured")
+    if len(ENGINE_TOKEN) < 32:
+        raise SystemExit("UVIDS_ENGINE_TOKEN must be configured with at least 32 random characters")
     server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8788"))), Handler)
     server.serve_forever()

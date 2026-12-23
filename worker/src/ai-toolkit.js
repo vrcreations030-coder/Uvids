@@ -241,9 +241,9 @@ function extractFirstJsonObject(content) {
 
 export async function runCreatorPack(env, { url, platformId, metadata, transcriptText = "" }, fetchImpl = fetch) {
   const aiBase = sanitizeAiBaseUrl(env?.AI_API_BASE);
-  const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY : "";
+  const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY.trim() : "";
   const aiConfigured = Boolean(aiBase && aiKey);
-  const model = typeof env?.AI_MODEL === "string" && env.AI_MODEL ? env.AI_MODEL : "gpt-4o-mini";
+  const model = typeof env?.AI_MODEL === "string" && env.AI_MODEL.trim() ? env.AI_MODEL.trim() : "gpt-4o-mini";
   const hasTranscript = typeof transcriptText === "string" && transcriptText.trim().length > 0;
 
   if (aiConfigured) {
@@ -338,9 +338,11 @@ export async function runCreatorPack(env, { url, platformId, metadata, transcrip
   };
 }
 
+const MAX_TRANSCRIPTION_BYTES = 25 * 1024 * 1024;
+
 export async function runTranscription(env, { audioBytes = null, audioMime = "audio/mpeg" }, fetchImpl = fetch) {
   const aiBase = sanitizeAiBaseUrl(env?.AI_API_BASE);
-  const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY : "";
+  const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY.trim() : "";
 
   if (!aiBase || !aiKey) {
     return {
@@ -368,10 +370,27 @@ export async function runTranscription(env, { audioBytes = null, audioMime = "au
     };
   }
 
+  if (audioBytes.byteLength > MAX_TRANSCRIPTION_BYTES) {
+    return {
+      available: false,
+      provider: "ai-api",
+      reason: "audio_too_large_for_transcription",
+      message: "Extracted audio exceeds the 25 MiB transcription upload limit.",
+      text: "",
+      segments: [],
+      srt: "",
+      vtt: ""
+    };
+  }
+
+  const whisperModel = typeof env?.AI_WHISPER_MODEL === "string" && env.AI_WHISPER_MODEL.trim()
+    ? env.AI_WHISPER_MODEL.trim()
+    : "whisper-1";
+
   try {
     const form = new FormData();
     form.append("file", new Blob([audioBytes], { type: audioMime }), "audio.mp3");
-    form.append("model", env.AI_WHISPER_MODEL || "whisper-1");
+    form.append("model", whisperModel);
     form.append("response_format", "verbose_json");
     const resp = await fetchImpl(`${aiBase}/audio/transcriptions`, {
       method: "POST",
@@ -427,9 +446,9 @@ export async function runTranscription(env, { audioBytes = null, audioMime = "au
 export async function runVisualIntelligence(env, { url, platformId, metadata, creatorPack = null }, fetchImpl = fetch) {
   const thumbnailUrl = sanitizeHttpsPublicUrl(metadata?.thumbnail, 1024);
   const aiBase = sanitizeAiBaseUrl(env?.AI_API_BASE);
-  const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY : "";
+  const aiKey = typeof env?.AI_API_KEY === "string" ? env.AI_API_KEY.trim() : "";
   const aiConfigured = Boolean(aiBase && aiKey);
-  const model = typeof env?.AI_MODEL === "string" && env.AI_MODEL ? env.AI_MODEL : "gpt-4o-mini";
+  const model = typeof env?.AI_MODEL === "string" && env.AI_MODEL.trim() ? env.AI_MODEL.trim() : "gpt-4o-mini";
 
   if (aiConfigured && (metadata || creatorPack?.available)) {
     try {

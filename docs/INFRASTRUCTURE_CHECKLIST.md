@@ -1,111 +1,55 @@
 # Uvids PRO — Infrastructure & Deployment Checklist
 
-This checklist prepares **Uvids PRO** for production deployment without creating any paid resources or exposing secrets.
+Last updated: 2026-12-23 (reflects live deployed production resources).  
+For the full R2 `10042`, Media Engine hosting, AI provider, 2FA, and E2E verification runbook, see [`docs/BACKEND_COMPLETION_RUNBOOK.md`](BACKEND_COMPLETION_RUNBOOK.md).
 
-## 1. Cloudflare Resources (Free Tier Compatible)
+## 1. Provisioned Production Cloudflare Resources
 
-Run these commands once from `worker/` after `wrangler login`:
+Account: `c5cbf1dcd737621f61a62155d4afdf0b` (`vrcreations030@gmail.com`)
 
-```bash
-# 1. Create D1 database and copy the printed database_id into worker/wrangler.toml
-npx wrangler d1 create uvids-pro
+| Resource | Name / ID | Status |
+| :--- | :--- | :--- |
+| **Pages** | `uvids` (`https://uvids.pages.dev/`) | ✅ Live (GitHub auto-deploy from `main`, `UVIDS_API_BASE` set) |
+| **Worker API** | `uvids-pro-api` (`https://uvids-pro-api.vrcreations030.workers.dev`) | ✅ Live (`observability` enabled, crons `*/5 * * * *` & `0 * * * *`) |
+| **D1 Database** | `uvids-pro` (`e0cbe132-77ab-4573-8e7d-563b91cfce06`) | ✅ Provisioned (7/7 migrations, 19 tables, 22 platforms) |
+| **Queue** | `uvids-media-jobs` (`2656986afe424ff2a766ac57bc4cf0a9`) | ✅ Active (1 consumer, `batch_size=5`, `max_retries=3`) |
+| **DLQ** | `uvids-media-dlq` (`a83a100c05194145a438c1ee7988c2cd`) | ✅ Provisioned |
+| **Zero Trust Access** | `Uvids PRO Admin` (`dbd3b1b7-9c04-41e9-b56a-fca05659e473`) | ✅ Active (Google IdP, owner `vrcreations030@gmail.com`) |
+| **R2 Bucket** | `uvids-private-media` | ❌ Blocked (HTTP `403`, code `10042` — enable R2 in Dashboard) |
+| **Media Engine** | `engine/Dockerfile` | ❌ Not yet hosted |
+| **AI Provider** | `AI_API_BASE` / `AI_API_KEY` | ❌ Not yet configured (metadata fallback active) |
 
-# 2. Apply all 7 D1 migrations to remote
-npx wrangler d1 migrations apply uvids-pro --remote
-
-# 3. Create private R2 bucket for temporary media outputs (24h expiry)
-npx wrangler r2 bucket create uvids-private-media
-
-# 4. Create media job Queue and dead-letter Queue
-npx wrangler queues create uvids-media-jobs
-npx wrangler queues create uvids-media-dlq
-```
-
-### Exact `worker/wrangler.toml` Bindings
-
-Start from `worker/wrangler.example.toml`, replace `YOUR_REAL_D1_DATABASE_ID` with the real UUID from step 1, and set `APP_ORIGIN = "https://uvids.pages.dev"`:
+## 2. Exact `worker/wrangler.toml` R2 Binding (Uncomment After Dashboard Activation)
 
 ```toml
-name = "uvids-pro-api"
-main = "src/index.js"
-compatibility_date = "2026-12-10"
-
-[vars]
-APP_ORIGIN = "https://uvids.pages.dev"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "uvids-pro"
-database_id = "<REAL_D1_DATABASE_ID>"
-migrations_dir = "migrations"
-
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "uvids-private-media"
-
-[[queues.producers]]
-binding = "MEDIA_JOBS_QUEUE"
-queue = "uvids-media-jobs"
-
-[[queues.consumers]]
-queue = "uvids-media-jobs"
-max_batch_size = 5
-max_retries = 3
-dead_letter_queue = "uvids-media-dlq"
-
-[triggers]
-crons = ["*/5 * * * *", "0 * * * *"]
 ```
 
-Validate before deploying:
+Keep this block commented in `worker/wrangler.toml` until `uvids-private-media` is created in Cloudflare Dashboard → R2 Object Storage.
 
-```bash
-python3 worker/test/deployment_preflight.py
-```
+## 3. Worker Secrets (`npx wrangler secret put <NAME>`)
 
-## 2. Required Secrets & GitHub Environment Variables
-
-### Cloudflare Worker Secrets (`npx wrangler secret put <NAME>`)
+Never place secrets in `[vars]` inside `wrangler.toml`.
 
 | Secret | Required | Purpose |
 | :--- | :--- | :--- |
-| `ADMIN_API_TOKEN` | Yes | Bearer token protecting `/admin.html` API calls (`/api/v1/ops/*`, `/api/v1/jobs/*`, `/api/v1/admin/*`). Generate with `openssl rand -hex 32`. |
-| `MEDIA_ENGINE_TOKEN` | When engine connected | Bearer token matching `UVIDS_ENGINE_TOKEN` on the isolated engine. |
-| `MEDIA_ENGINE_URL` | When engine connected | Clean HTTPS origin of the isolated engine (e.g., `https://engine.yourdomain.example`, no path/port). |
-| `AI_API_BASE` | Optional | OpenAI-compatible public HTTPS API base URL (e.g., `https://api.openai.com/v1` or `https://api.groq.com/openai/v1`). |
+| `ADMIN_API_TOKEN` | Optional | Optional Bearer token alongside Cloudflare Access JWT for CLI/ops calls. Generate with `openssl rand -hex 32`. |
+| `MEDIA_ENGINE_URL` | For downloads / engine inspect | Clean HTTPS origin of isolated engine (e.g. `https://engine.yourdomain.example`, no path/port). |
+| `MEDIA_ENGINE_TOKEN` | For downloads / engine inspect | Bearer token matching `UVIDS_ENGINE_TOKEN` (`>=32` random chars). |
+| `AI_API_BASE` | Optional | OpenAI-compatible public HTTPS API base URL (e.g. `https://api.openai.com/v1`). |
 | `AI_API_KEY` | Optional | API key for Whisper transcription and LLM summarization. |
 | `AI_MODEL` | Optional | LLM model override (default `gpt-4o-mini`). |
 | `AI_WHISPER_MODEL` | Optional | Transcription model override (default `whisper-1`). |
 | `OPS_ALERT_WEBHOOK_URL` | Optional | Public HTTPS webhook URL for Secretary hourly anomaly alerts. |
-| `MAX_MEDIA_OUTPUT_BYTES` | Optional | Max R2 output size in bytes (default `1073741824` / 1 GiB). |
-| `ENGINE_REQUEST_TIMEOUT_MS` | Optional | Worker-to-engine request timeout in ms (default `120000`, clamped `5000–300000`). |
-| `UVIDS_ALLOWED_DOMAINS` | Engine env | Comma-separated public domain allowlist set on the isolated Media Engine (fail-closed when empty). |
-| `UVIDS_MAX_CONCURRENT_JOBS` | Engine env | Max concurrent `yt-dlp` jobs in the isolated Media Engine (default `4`). |
 
-### GitHub `production` Environment (for Manual Actions Workflows)
+## 4. Remaining Completion Checklist
 
-- **Secrets**: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
-- **Variables**: `CLOUDFLARE_PAGES_PROJECT_NAME` (`uvids`), `UVIDS_API_BASE` (`https://uvids-pro-api.<subdomain>.workers.dev`)
-
-## 3. Free-Tier Hosting Options for the Isolated Media Engine (`engine/Dockerfile`)
-
-The isolated engine runs Python 3 + `yt-dlp` + `ffmpeg` inside `engine/Dockerfile`. Do **not** run it without an outbound egress firewall blocking RFC1918/loopback/metadata IPs.
-
-1. **Oracle Cloud Always Free (Recommended Free Tier)**:
-   - Up to 4 ARM Ampere OCPUs and 24 GB RAM at \$0/month.
-   - Supports Docker (`docker compose -f engine/compose.yaml up -d`), persistent disk, and Security List / `iptables` outbound firewall rules.
-2. **Cloudflare Tunnel (`cloudflared`) + Existing Linux Host**:
-   - Exposes `http://127.0.0.1:8788` over clean HTTPS (`https://engine.yourdomain.example`) with zero open inbound ports.
-3. **Render Free Web Service (Docker)**:
-   - \$0/month for staging/testing (`512 MB` RAM, spins down when idle; cold starts may exceed Worker `45s` inspect timeout).
-
-## 4. Production Deployment Checklist
-
-1. [ ] Merge `release/uvids-pro-p0` into `main` after owner review.
-2. [ ] Provision D1, R2, Queues, and set `ADMIN_API_TOKEN` + `APP_ORIGIN`.
-3. [ ] Run `python3 worker/test/deployment_preflight.py` (must pass with 0 errors).
-4. [ ] Run GitHub Actions → **Deploy Uvids Worker** (type `DEPLOY`).
-5. [ ] Run GitHub Actions → **Deploy Uvids Static Studio** (type `DEPLOY`).
-6. [ ] Enable **Cloudflare Access** on `https://uvids.pages.dev/admin.html` (Zero Trust email/SSO policy).
-7. [ ] Verify `/api/v1/health` returns `status: "ok"` and `databaseConfigured: true`.
-8. [ ] (Optional) Host `engine/Dockerfile`, set `MEDIA_ENGINE_URL` + `MEDIA_ENGINE_TOKEN`, check `/api/v1/engine/health`, and attest reviewed platform capabilities in `/admin.html`.
+1. [ ] Enable **2FA** on Cloudflare account (`vrcreations030@gmail.com`).
+2. [ ] Enable **R2** in Cloudflare Dashboard and create private bucket **`uvids-private-media`**.
+3. [ ] Uncomment `[[r2_buckets]]` in `worker/wrangler.toml`, validate with `python3 worker/test/deployment_preflight.py`, deploy Worker.
+4. [ ] Deploy `engine/Dockerfile` with `engine/compose.yaml` + `cloudflared` HTTPS tunnel + outbound egress firewall.
+5. [ ] Configure `MEDIA_ENGINE_URL` and `MEDIA_ENGINE_TOKEN` via `wrangler secret put`; verify `GET /api/v1/engine/health`.
+6. [ ] Configure `AI_API_BASE` and `AI_API_KEY` via `wrangler secret put` (optional).
+7. [ ] Attest reviewed public-page platform capabilities in `/admin.html` and run full E2E plan in [`docs/BACKEND_COMPLETION_RUNBOOK.md`](BACKEND_COMPLETION_RUNBOOK.md).
