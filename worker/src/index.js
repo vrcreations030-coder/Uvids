@@ -2,6 +2,7 @@ import { createPlan } from "./orchestrator.js";
 import { selectEligibleProviders } from "./provider-router.js";
 import { inspectMediaOutput, createBoundedMediaStream } from "./output-guard.js";
 import { fetchPublicMetadataFallback, runCreatorPack, runTranscription, runVisualIntelligence, sanitizeHttpsPublicUrl } from "./ai-toolkit.js";
+import { isAccessAuthConfigured, verifyCloudflareAccess } from "./access-auth.js";
 
 const AGENTS = [
   ["master-commander", "BHOOPENDRA PATEL · AI Commander", "Coordinates all specialist roles; cannot override the independent security veto."],
@@ -97,7 +98,8 @@ function corsHeaders(request, env) {
   const headers = { "Vary": "Origin" };
   if (origin && allowed && origin === allowed) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, Idempotency-Key";
+    headers["Access-Control-Allow-Credentials"] = "true";
+    headers["Access-Control-Allow-Headers"] = "Authorization, Cf-Access-Jwt-Assertion, Content-Type, Idempotency-Key";
     headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
   }
   return headers;
@@ -378,60 +380,82 @@ async function extractEngineAudioForTranscription(env, requestUrl, platform, tim
   const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
   let audioBytes = null;
   let audioMime = "audio/mpeg";
-  if (env.MEDIA_ENGINE_URL && env.MEDIA_ENGINE_TOKEN && platform) {
-    const route = await selectEngineProvider(env, platform.id, "download", "Audio · MP3");
-    const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
-    if (route.eligible && engineUrl) {
-      try {
-        const upstream = await fetch(new URL("/v1/download", engineUrl), {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json" },
-          body: JSON.stringify({ url: requestUrl, rightsConfirmed: true, format: "Audio · MP3" }),
-          signal: AbortSignal.timeout(timeoutMs)
-        });
-        if (upstream.ok && upstream.body) {
-          const contentType = (upstream.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
-          const declaredLength = Number(upstream.headers.get("Content-Length") || 0);
-          if (contentType.startsWith("audio/") && (!Number.isFinite(declaredLength) || declaredLength <= MAX_AUDIO_BYTES)) {
-            const reader = upstream.body.getReader();
-            const chunks = [];
-            let total = 0;
-            let overflow = false;
-            try {
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                total += value.byteLength;
-                if (total > MAX_AUDIO_BYTES) {
-                  overflow = true;
-                  await reader.cancel().catch(() => {});
-                  break;
-                }
-                chunks.push(value);
-              }
-            } catch {
-              overflow = true;
-            }
-            if (!overflow && total > 0) {
-              const merged = new Uint8Array(total);
-              let offset = 0;
-              for (const chunk of chunks) {
-                merged.set(chunk, offset);
-                offset += chunk.byteLength;
-              }
-              audioBytes = merged.buffer;
-              audioMime = contentType;
-            }
-          } else {
-            await upstream.body.cancel().catch(() => {});
-          }
-        }
-      } catch {
-        // Handled by runTranscription reporting audio_source_unavailable.
-      }
-    }
+  let errorCode = null;
+  if (!env.MEDIA_ENGINE_URL || !env.MEDIA_ENGINE_TOKEN) {
+    return { audioBytes, audioMime, errorCode: "engine_not_configured" };
   }
-  return { audioBytes, audioMime };
+  if (!platform) {
+    return { audioBytes, audioMime, errorCode: "platform_not_catalogued" };
+  }
+  const route = await selectEngineProvider(env, platform.id, "download", "Audio · MP3");
+  const engineUrl = parseEngineBaseUrl(env.MEDIA_ENGINE_URL);
+  if (!engineUrl) {
+    return { audioBytes, audioMime, errorCode: "invalid_engine_url" };
+  }
+  if (!route.eligible) {
+    return { audioBytes, audioMime, errorCode: "route_not_eligible" };
+  }
+  try {
+    const upstream = await fetch(new URL("/v1/download", engineUrl), {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.MEDIA_ENGINE_TOKEN, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: requestUrl, rightsConfirmed: true, format: "Audio · MP3" }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (!upstream.ok) {
+      await upstream.body?.cancel?.().catch(() => {});
+      return { audioBytes, audioMime, errorCode: "engine_http_" + upstream.status };
+    }
+    if (!upstream.body) {
+      return { audioBytes, audioMime, errorCode: "engine_empty_body" };
+    }
+    const contentType = (upstream.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    const declaredLength = Number(upstream.headers.get("Content-Length") || 0);
+    if (!contentType.startsWith("audio/")) {
+      await upstream.body.cancel().catch(() => {});
+      return { audioBytes, audioMime, errorCode: "non_audio_content_type" };
+    }
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_AUDIO_BYTES) {
+      await upstream.body.cancel().catch(() => {});
+      return { audioBytes, audioMime, errorCode: "audio_too_large" };
+    }
+    const reader = upstream.body.getReader();
+    const chunks = [];
+    let total = 0;
+    let overflow = false;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_AUDIO_BYTES) {
+          overflow = true;
+          errorCode = "audio_too_large";
+          await reader.cancel().catch(() => {});
+          break;
+        }
+        chunks.push(value);
+      }
+    } catch {
+      overflow = true;
+      errorCode = "audio_stream_error";
+    }
+    if (!overflow && total > 0) {
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      audioBytes = merged.buffer;
+      audioMime = contentType;
+    } else if (!errorCode) {
+      errorCode = "engine_empty_body";
+    }
+  } catch (err) {
+    errorCode = (err?.name === "TimeoutError" || err?.name === "AbortError") ? "engine_timeout" : "engine_unreachable";
+  }
+  return { audioBytes, audioMime, errorCode };
 }
 
 async function processMediaJob(jobId, env, options = {}) {
@@ -504,13 +528,13 @@ async function processMediaJob(jobId, env, options = {}) {
       await setAgentTaskState(env, jobId, "transcript-ai", "skipped", "inline_audio_skipped");
     } else if (env.AI_API_BASE && env.AI_API_KEY) {
       await setAgentTaskState(env, jobId, "transcript-ai", "running");
-      const { audioBytes, audioMime } = await extractEngineAudioForTranscription(env, request.url, platform, 60000);
+      const { audioBytes, audioMime, errorCode: audioError } = await extractEngineAudioForTranscription(env, request.url, platform, 60000);
       transcript = await runTranscription(env, { audioBytes, audioMime });
       if (transcript.available) {
         transcriptText = transcript.text;
         await setAgentTaskState(env, jobId, "transcript-ai", "succeeded", null, { provider: transcript.provider, chars: transcriptText.length });
       } else {
-        await setAgentTaskState(env, jobId, "transcript-ai", "skipped", transcript.reason || "audio_source_unavailable");
+        await setAgentTaskState(env, jobId, "transcript-ai", "skipped", transcript.reason || "audio_source_unavailable", audioError ? { audioError } : {});
       }
     } else {
       await setAgentTaskState(env, jobId, "transcript-ai", "skipped", "transcription_provider_not_configured");
@@ -554,12 +578,12 @@ async function processMediaJob(jobId, env, options = {}) {
   if (job.task_type === "transcribe") {
     await setAgentTaskState(env, jobId, "transcript-ai", "running");
     const audioTimeoutMs = options.inline ? 45000 : 120000;
-    const { audioBytes, audioMime } = await extractEngineAudioForTranscription(env, request.url, platform, audioTimeoutMs);
+    const { audioBytes, audioMime, errorCode: audioError } = await extractEngineAudioForTranscription(env, request.url, platform, audioTimeoutMs);
     const transcript = await runTranscription(env, { audioBytes, audioMime });
     await env.DB.prepare("INSERT OR REPLACE INTO media_job_results (id, job_id, result_json, created_at) VALUES (?, ?, ?, ?)")
       .bind(crypto.randomUUID(), jobId, JSON.stringify({ transcript }), new Date().toISOString()).run();
     if (!transcript.available) {
-      await setAgentTaskState(env, jobId, "transcript-ai", "failed", transcript.reason || "transcription_unavailable");
+      await setAgentTaskState(env, jobId, "transcript-ai", "failed", transcript.reason || "transcription_unavailable", audioError ? { audioError } : {});
       await finishJob(env, jobId, "failed", transcript.reason || "transcription_unavailable");
       return;
     }
@@ -871,6 +895,30 @@ async function recoverStaleJobs(env, nowMs = Date.now(), staleMinutes = 15, maxR
   return { recovered, failed, skipped: false };
 }
 
+async function cleanupOldOperationalRecords(env, jobRetentionDays = 30, logRetentionDays = 90, nowMs = Date.now()) {
+  if (!env.DB) return { jobsDeleted: 0, logsDeleted: 0, skipped: true };
+  const jobCutoffIso = new Date(nowMs - jobRetentionDays * 24 * 60 * 60 * 1000).toISOString();
+  const logCutoffIso = new Date(nowMs - logRetentionDays * 24 * 60 * 60 * 1000).toISOString();
+  let jobsDeleted = 0;
+  let logsDeleted = 0;
+  try {
+    const jobRes = await env.DB.prepare(
+      "DELETE FROM media_jobs WHERE id IN (SELECT j.id FROM media_jobs j WHERE j.state IN ('succeeded','failed','cancelled') AND datetime(j.updated_at) < datetime(?) AND NOT EXISTS (SELECT 1 FROM media_outputs o WHERE o.job_id = j.id AND datetime(o.expires_at) > datetime(?)) LIMIT 200)"
+    ).bind(jobCutoffIso, new Date(nowMs).toISOString()).run();
+    jobsDeleted = Number(jobRes?.meta?.changes) || 0;
+    const logBatches = await Promise.all([
+      env.DB.prepare("DELETE FROM audit_logs WHERE datetime(created_at) < datetime(?)").bind(logCutoffIso).run(),
+      env.DB.prepare("DELETE FROM provider_health_logs WHERE datetime(checked_at) < datetime(?)").bind(logCutoffIso).run(),
+      env.DB.prepare("DELETE FROM storage_retention_records WHERE datetime(created_at) < datetime(?)").bind(logCutoffIso).run(),
+      env.DB.prepare("DELETE FROM hourly_reports WHERE datetime(period_end) < datetime(?)").bind(logCutoffIso).run()
+    ]);
+    for (const res of logBatches) logsDeleted += Number(res?.meta?.changes) || 0;
+  } catch {
+    return { jobsDeleted, logsDeleted, skipped: false, error: "retention_cleanup_failed" };
+  }
+  return { jobsDeleted, logsDeleted, skipped: false };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const scheduledMs = Number.isFinite(Number(controller.scheduledTime)) ? Number(controller.scheduledTime) : Date.now();
@@ -878,6 +926,7 @@ export default {
     if (controller.cron === "0 * * * *") {
       tasks.push(writeHourlyReport(env, controller.scheduledTime));
       tasks.push(cleanupExpiredRateLimits(env, 60, scheduledMs));
+      tasks.push(cleanupOldOperationalRecords(env, 30, 90, scheduledMs));
     }
     tasks.push(recoverStaleJobs(env, scheduledMs));
     const work = Promise.allSettled(tasks);
@@ -932,7 +981,9 @@ export default {
       const readiness = await getMediaReadiness(env);
       return json({
         status: "ok", service: "uvids-pro-api", version: "v1",
-        databaseConfigured: Boolean(env.DB), ...readiness,
+        databaseConfigured: Boolean(env.DB),
+        accessAuthConfigured: isAccessAuthConfigured(env),
+        ...readiness,
         agentsOperational: 0,
         healthMode: "configuration-and-eligible-provider-check; engine reachability is checked by the internal engine health endpoint",
         publicDeveloperApiEnabled: false
@@ -951,7 +1002,13 @@ export default {
       const authHeader = request.headers.get("Authorization") || "";
       const match = authHeader.match(/^Bearer\s+(.+)$/i);
       const supplied = match ? match[1] : "";
-      if (!expected || !secureEqual(supplied, expected)) return unauthorized();
+      const tokenAuthorized = Boolean(expected && secureEqual(supplied, expected));
+      let accessAuthorized = false;
+      if (!tokenAuthorized && isAccessAuthConfigured(env)) {
+        const accessResult = await verifyCloudflareAccess(request, env);
+        accessAuthorized = accessResult.authorized === true;
+      }
+      if (!tokenAuthorized && !accessAuthorized) return unauthorized();
     }
 
     if (path === "/api/v1/admin/provider-capabilities" && request.method === "POST") {

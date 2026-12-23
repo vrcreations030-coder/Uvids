@@ -2,6 +2,7 @@
 """Build a static-only Cloudflare Pages artifact with a validated Worker origin."""
 from __future__ import annotations
 
+import ipaddress
 import os
 import pathlib
 import shutil
@@ -10,6 +11,17 @@ from urllib.parse import urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FILES = ("index.html", "admin.html", "favicon.svg", "manifest.webmanifest", "sw.js", "_headers", "site.css", "about.html", "platforms.html", "help.html", "contact.html", "privacy.html", "terms.html", "acceptable-use.html", "status.html")
+
+
+def _is_disallowed_host(hostname: str) -> bool:
+    host = hostname.strip().lower().rstrip(".")
+    if not host or host == "localhost" or host.endswith((".localhost", ".local")) or host == "metadata.google.internal":
+        return True
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+        return not ip.is_global
+    except ValueError:
+        return False
 
 
 def build(destination: pathlib.Path, api_origin: str) -> None:
@@ -21,6 +33,7 @@ def build(destination: pathlib.Path, api_origin: str) -> None:
     if (
         parsed.scheme != "https"
         or not parsed.hostname
+        or _is_disallowed_host(parsed.hostname)
         or parsed.username is not None
         or parsed.password is not None
         or port not in (None, 443)
@@ -28,7 +41,7 @@ def build(destination: pathlib.Path, api_origin: str) -> None:
         or parsed.query
         or parsed.fragment
     ):
-        raise ValueError("UVIDS_API_BASE must be a clean HTTPS Worker origin without credentials, custom port, path, query, or fragment.")
+        raise ValueError("UVIDS_API_BASE must be a clean public HTTPS Worker origin without credentials, custom port, path, query, or fragment.")
     origin = f"https://{parsed.hostname}"
     if parsed.port == 443:
         origin += ":443"
@@ -52,7 +65,16 @@ def self_test() -> None:
         assert 'data-api-base="https://uvids-api.example.workers.dev"' in (out / "index.html").read_text()
         assert set(p.name for p in out.iterdir()) == set(FILES) | {"assets"}
         assert (out / "assets" / "uvids-mark.svg").is_file()
-    for invalid in ("http://worker.example", "https://worker.example/path", "https://user:pass@worker.example", "https://worker.example:8443"):
+    for invalid in (
+        "http://worker.example",
+        "https://worker.example/path",
+        "https://user:pass@worker.example",
+        "https://worker.example:8443",
+        "https://localhost",
+        "https://127.0.0.1",
+        "https://10.0.0.5",
+        "https://metadata.google.internal",
+    ):
         try:
             with tempfile.TemporaryDirectory() as temp:
                 build(pathlib.Path(temp) / "dist", invalid)

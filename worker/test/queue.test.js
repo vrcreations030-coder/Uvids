@@ -464,8 +464,9 @@ test("unified retry accounting enforces 3-attempt budget across RetryableEngineE
 
 function makeCreatorPackDb(job, tasks) {
   let savedResult = null;
+  const activity = [];
   return {
-    job, tasks,
+    job, tasks, activity,
     get savedResult() { return savedResult; },
     prepare(sql) {
       return {
@@ -521,6 +522,8 @@ function makeCreatorPackDb(job, tasks) {
           }
         } else if (s.sql.startsWith("UPDATE media_jobs SET state = ?") && !["succeeded", "failed", "cancelled"].includes(job.state)) {
           job.state = s.args[0]; job.error_code = s.args[1];
+        } else if (s.sql.includes("INSERT INTO agent_activity_logs")) {
+          activity.push({ agentId: s.args[3], event: s.args[4], detail: JSON.parse(s.args[5]) });
         }
       }
     }
@@ -731,6 +734,9 @@ test("audio extraction rejects non-audio Content-Type without calling Whisper", 
     assert.equal(whisperCalled, false);
     assert.equal(job.state, "failed");
     assert.equal(job.error_code, "audio_source_unavailable");
+    const txFail = DB.activity.find(a => a.agentId === "transcript-ai" && a.event === "task.failed");
+    assert.ok(txFail);
+    assert.equal(txFail.detail.audioError, "non_audio_content_type");
   } finally {
     globalThis.fetch = originalFetch;
   }
