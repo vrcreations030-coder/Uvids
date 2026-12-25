@@ -19,9 +19,15 @@ for page in ("index.html", "admin.html"):
         total_scripts += 1
 
 admin_page = (root / "admin.html").read_text(encoding="utf-8")
-for safeguard in ('id="trustApiOrigin"', '$("trustApiOrigin").checked', 'endpoint.port', 'endpoint.pathname!=="/"', 'endpoint.search', 'endpoint.hash'):
+for safeguard in ('id="trustApiOrigin"', '$("trustApiOrigin").checked', 'fetch("/api/v1/health"', 'credentials:"same-origin"', "Cloudflare Access session"):
     if safeguard not in admin_page:
-        raise SystemExit(f"Admin token-origin safeguard is missing: {safeguard}")
+        raise SystemExit(f"Admin Access-session safeguard is missing: {safeguard}")
+for forbidden in ("adminToken", 'id="token"', 'Authorization:"Bearer'):
+    if forbidden in admin_page:
+        raise SystemExit(f"Browser must not contain an internal API credential: {forbidden}")
+proxy = root / "functions/api/v1/[[path]].js"
+if not proxy.is_file():
+    raise SystemExit("Same-origin Pages API proxy is missing")
 
 service_worker = root / "sw.js"
 subprocess.run(["node", "--check", str(service_worker)], check=True)

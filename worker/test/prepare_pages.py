@@ -49,6 +49,8 @@ def build(destination: pathlib.Path, api_origin: str) -> None:
     for name in FILES:
         shutil.copy2(ROOT / name, destination / name)
     shutil.copytree(ROOT / "assets", destination / "assets", dirs_exist_ok=True)
+    # Cloudflare Pages Functions must ship alongside the static artifact for CLI and Git deployments.
+    shutil.copytree(ROOT / "functions", destination / "functions", dirs_exist_ok=True)
     index = destination / "index.html"
     source = index.read_text(encoding="utf-8")
     marker = 'data-api-base=""'
@@ -63,7 +65,8 @@ def self_test() -> None:
         out = pathlib.Path(temp) / "dist"
         build(out, "https://uvids-api.example.workers.dev")
         assert 'data-api-base="https://uvids-api.example.workers.dev"' in (out / "index.html").read_text()
-        assert set(p.name for p in out.iterdir()) == set(FILES) | {"assets"}
+        assert set(p.name for p in out.iterdir()) == set(FILES) | {"assets", "functions"}
+        assert (out / "functions" / "api" / "v1" / "[[path]].js").is_file()
         assert (out / "assets" / "uvids-mark.svg").is_file()
     for invalid in (
         "http://worker.example",

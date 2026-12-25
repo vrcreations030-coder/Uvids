@@ -91,9 +91,9 @@ https://YOUR-WORKER-HOST/api/v1/health
 
 It reports configuration and the count of exact verified provider capabilities. It does not replace the internal live engine health check.
 
-## 5. Review and register platform capabilities
+## 5. Open the protected admin console
 
-Open `/admin.html` on the frontend origin. Enter the Worker URL and `ADMIN_API_TOKEN`; the token is held in page memory only and is not saved to localStorage.
+Open `/admin.html` on the frontend origin and complete the existing Cloudflare Access sign-in. The console calls the same-origin `/api/v1/*` Pages Function proxy. The proxy accepts only allowlisted API paths, reads the `CF_Authorization` cookie, and forwards the signed assertion to the Worker as `Cf-Access-Jwt-Assertion`; it never accepts a browser-supplied bearer token. The Pages project must have the runtime environment variable `UVIDS_API_BASE` set to the clean HTTPS origin of the deployed Worker in both production and preview. The Worker must retain `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` matching the existing Access application. Do not put `ADMIN_API_TOKEN` in HTML, browser storage, or public build variables. The admin API remains protected by the Worker-side Access JWT verifier.
 
 For each exact platform + operation + output format:
 
