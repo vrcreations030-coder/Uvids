@@ -74,3 +74,21 @@ test("unknown API paths are not proxied", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("streamed request bodies are capped at one MiB", async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; return new Response("unexpected"); };
+  try {
+    const request = new Request("https://uvids.pages.dev/api/v1/jobs", {
+      method: "POST",
+      headers: { Cookie: "CF_Authorization=header.payload.signature", "Content-Type": "application/json" },
+      body: "x".repeat(1024 * 1024 + 1)
+    });
+    const response = await onRequest({ request, env });
+    assert.equal(response.status, 413);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
