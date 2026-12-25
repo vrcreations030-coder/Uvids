@@ -15,6 +15,31 @@ function accessCookie(request) {
   return "";
 }
 
+async function readBodyLimited(request, maxBytes) {
+  if (!request.body) return { ok: true, body: new Uint8Array() };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false };
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return { ok: true, body };
+}
+
 function jsonError(status, error) {
   return new Response(JSON.stringify({ error }), {
     status,
@@ -46,6 +71,8 @@ export async function onRequest({ request, env }) {
 
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (declaredLength > 1024 * 1024) return jsonError(413, "payload_too_large");
+  const bodyResult = request.method === "POST" ? await readBodyLimited(request, 1024 * 1024) : { ok: true, body: undefined };
+  if (!bodyResult.ok) return jsonError(413, "payload_too_large");
 
   const headers = new Headers({ Accept: request.headers.get("Accept") || "application/json" });
   for (const name of ["Content-Type", "Idempotency-Key"]) {
@@ -60,7 +87,7 @@ export async function onRequest({ request, env }) {
     upstream = await fetch(target.toString(), {
       method: request.method,
       headers,
-      body: request.method === "POST" ? request.body : undefined,
+      body: bodyResult.body,
       redirect: "manual"
     });
   } catch {
