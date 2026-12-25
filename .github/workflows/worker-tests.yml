@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "worker/**"
+      - "functions/**"
       - "engine/**"
       - "index.html"
       - "site.css"
@@ -28,6 +29,7 @@ on:
   pull_request:
     paths:
       - "worker/**"
+      - "functions/**"
       - "engine/**"
       - "index.html"
       - "site.css"
