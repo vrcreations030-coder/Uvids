@@ -4,6 +4,12 @@ const ALLOWED_PATHS = [
   /^\/api\/v1\/jobs\/[0-9a-f-]{36}(?:\/cancel|\/download)?$/i
 ];
 
+const SECURITY_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer"
+};
+
 function accessCookie(request) {
   const raw = request.headers.get("Cookie") || "";
   for (const part of raw.split(";")) {
@@ -43,15 +49,31 @@ async function readBodyLimited(request, maxBytes) {
 function jsonError(status, error) {
   return new Response(JSON.stringify({ error }), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+    headers: { "Content-Type": "application/json; charset=utf-8", ...SECURITY_HEADERS }
   });
+}
+
+function isCrossOriginPost(request, incomingOrigin) {
+  if (request.method !== "POST") return false;
+  const fetchSite = (request.headers.get("Sec-Fetch-Site") || "").toLowerCase();
+  if (fetchSite === "cross-site") return true;
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== incomingOrigin) return true;
+  return false;
+}
+
+function timeoutSignal(ms) {
+  return (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function")
+    ? AbortSignal.timeout(ms)
+    : undefined;
 }
 
 export async function onRequest({ request, env }) {
   const incoming = new URL(request.url);
-  const path = incoming.pathname;
+  const path = incoming.pathname.replace(/\/$/, "") || "/";
   if (!ALLOWED_PATHS.some((pattern) => pattern.test(path))) return jsonError(404, "not_found");
   if (request.method !== "GET" && request.method !== "POST") return jsonError(405, "method_not_allowed");
+  if (isCrossOriginPost(request, incoming.origin)) return jsonError(403, "cross_origin_rejected");
 
   const isHealth = path === "/api/v1/health";
   const assertion = accessCookie(request);
@@ -81,6 +103,7 @@ export async function onRequest({ request, env }) {
   }
   if (assertion) headers.set("Cf-Access-Jwt-Assertion", assertion);
 
+  const isDownload = /\/download$/i.test(path);
   const target = new URL(path + incoming.search, upstreamOrigin);
   let upstream;
   try {
@@ -88,14 +111,18 @@ export async function onRequest({ request, env }) {
       method: request.method,
       headers,
       body: bodyResult.body,
-      redirect: "manual"
+      redirect: "manual",
+      signal: timeoutSignal(isDownload ? 120000 : 30000)
     });
-  } catch {
+  } catch (err) {
+    if (err && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      return jsonError(504, "api_upstream_timeout");
+    }
     return jsonError(502, "api_upstream_unavailable");
   }
 
   const responseHeaders = new Headers(upstream.headers);
-  responseHeaders.set("Cache-Control", "no-store");
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) responseHeaders.set(key, value);
   responseHeaders.delete("Access-Control-Allow-Origin");
   responseHeaders.delete("Access-Control-Allow-Credentials");
   return new Response(upstream.body, {
