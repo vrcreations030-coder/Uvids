@@ -1,7 +1,10 @@
 const OEMBED_ENDPOINTS = {
   youtube: "https://www.youtube.com/oembed?format=json&url=",
   vimeo: "https://vimeo.com/api/oembed.json?url=",
-  soundcloud: "https://soundcloud.com/oembed?format=json&url="
+  soundcloud: "https://soundcloud.com/oembed?format=json&url=",
+  dailymotion: "https://www.dailymotion.com/services/oembed?format=json&url=",
+  mixcloud: "https://app.mixcloud.com/oembed/?format=json&url=",
+  reddit: "https://www.reddit.com/oembed?format=json&url="
 };
 
 const DIRECT_MEDIA_EXTENSIONS = new Set([".mp4", ".webm", ".m4v", ".mp3", ".m4a", ".wav", ".ogg"]);
